@@ -189,53 +189,6 @@ export async function clearOfflineThoughtsAndPrompts() {
   );
 }
 
-export async function listOfflineQueuedPrompts() {
-  return await getOfflineDatabase().queuedPrompts.orderBy("createdAt").toArray();
-}
-
-export async function addOfflineQueuedPrompt(
-  input: Pick<QueuedPrompt, "text" | "source"> & {
-    id?: string;
-    createdAt?: number;
-  },
-) {
-  const prompt: QueuedPrompt = {
-    id: input.id ?? crypto.randomUUID(),
-    text: input.text,
-    source: input.source,
-    createdAt: input.createdAt ?? Date.now(),
-    attempts: 0,
-    status: "pending",
-    lastError: null,
-  };
-
-  await getOfflineDatabase().queuedPrompts.put(prompt);
-  return prompt;
-}
-
-export async function patchOfflineQueuedPrompt(
-  id: string,
-  patch: Partial<Pick<QueuedPrompt, "attempts" | "status" | "lastError">>,
-) {
-  const table = getOfflineDatabase().queuedPrompts;
-  const current = await table.get(id);
-  if (!current) {
-    return null;
-  }
-
-  const nextValue: QueuedPrompt = {
-    ...current,
-    ...patch,
-  };
-
-  await table.put(nextValue);
-  return nextValue;
-}
-
-export async function removeOfflineQueuedPrompt(id: string) {
-  await getOfflineDatabase().queuedPrompts.delete(id);
-}
-
 export async function getOfflineCachedTodos() {
   const row = await getOfflineDatabase().cachedTodos.get(TODOS_CACHE_KEY);
   return Array.isArray(row?.todos) ? row.todos : [];

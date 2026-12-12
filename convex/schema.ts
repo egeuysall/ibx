@@ -243,6 +243,7 @@ export default defineSchema({
       "status",
       "scheduledFor",
     ]),
+  // Legacy AI table kept until its rows are deleted; no code reads or writes it.
   memories: defineTable({
     key: v.string(),
     kind: v.union(v.literal("profile"), v.literal("run")),

@@ -10,7 +10,6 @@ import {
   upsertManyLocalThoughts,
 } from "@/lib/indexedDb";
 import type {
-  GenerationPreferences,
   LocalThought,
   ThoughtRecord,
   TodoItem,
@@ -18,22 +17,6 @@ import type {
 } from "@/lib/types";
 
 const POLL_INTERVAL_MS = 15_000;
-const AI_AUTO_SCHEDULE_STORAGE_KEY = "ibx:ai-auto-schedule";
-const AI_INCLUDE_LINKS_STORAGE_KEY = "ibx:ai-include-links";
-const AI_REQUIRE_DESCRIPTIONS_STORAGE_KEY = "ibx:ai-require-descriptions";
-const AI_AVAILABILITY_NOTES_STORAGE_KEY = "ibx:ai-availability-notes";
-const DEFAULT_AVAILABILITY_NOTES =
-  "Mon-Tue unavailable before 6:00 PM. Wed-Fri unavailable before 5:00 PM. Sunday avoid 11:00 AM-12:00 PM and 7:00-8:00 PM. Hard stop at 10:30 PM daily. I execute about 4x faster than average, but only use 15-30 minutes for truly quick admin tasks; deep work should usually stay 45-120 minutes.";
-const DEFAULT_EXECUTION_SPEED_MULTIPLIER = 4;
-
-function normalizeAvailabilityNotes(value: string | null | undefined) {
-  const base = value?.trim()?.slice(0, 640) || DEFAULT_AVAILABILITY_NOTES;
-  if (/\b10:30\b|\b22:30\b/i.test(base)) {
-    return base;
-  }
-
-  return `${base}${base.endsWith(".") ? "" : "."} Hard stop at 10:30 PM daily.`;
-}
 
 function sortThoughts(items: LocalThought[]) {
   return [...items].sort((a, b) => b.createdAt - a.createdAt);
@@ -74,38 +57,6 @@ function parseErrorMessage(error: unknown) {
   return "Unexpected error.";
 }
 
-function readStoredGenerationPreferences(): GenerationPreferences {
-  if (typeof window === "undefined") {
-    return {
-      autoSchedule: true,
-      includeRelevantLinks: true,
-      requireTaskDescriptions: true,
-      availabilityNotes: DEFAULT_AVAILABILITY_NOTES,
-      executionSpeedMultiplier: DEFAULT_EXECUTION_SPEED_MULTIPLIER,
-    };
-  }
-
-  try {
-    const availabilityNotes = window.localStorage.getItem(AI_AVAILABILITY_NOTES_STORAGE_KEY);
-    return {
-      autoSchedule: window.localStorage.getItem(AI_AUTO_SCHEDULE_STORAGE_KEY) !== "0",
-      includeRelevantLinks:
-        window.localStorage.getItem(AI_INCLUDE_LINKS_STORAGE_KEY) !== "0",
-      requireTaskDescriptions:
-        window.localStorage.getItem(AI_REQUIRE_DESCRIPTIONS_STORAGE_KEY) !== "0",
-      availabilityNotes: normalizeAvailabilityNotes(availabilityNotes),
-      executionSpeedMultiplier: DEFAULT_EXECUTION_SPEED_MULTIPLIER,
-    };
-  } catch {
-    return {
-      autoSchedule: true,
-      includeRelevantLinks: true,
-      requireTaskDescriptions: true,
-      availabilityNotes: DEFAULT_AVAILABILITY_NOTES,
-      executionSpeedMultiplier: DEFAULT_EXECUTION_SPEED_MULTIPLIER,
-    };
-  }
-}
 
 export function useThoughts(isOnline: boolean) {
   const [thoughts, setThoughts] = useState<LocalThought[]>([]);
@@ -114,10 +65,8 @@ export function useThoughts(isOnline: boolean) {
   const [lastError, setLastError] = useState<string | null>(null);
   const [isHydrated, setIsHydrated] = useState(false);
   const [isSyncing, startSyncTransition] = useTransition();
-  const [isGenerating, startGenerateTransition] = useTransition();
 
   const thoughtsRef = useRef<LocalThought[]>([]);
-  const runAiForThoughtRef = useRef<(externalId: string) => Promise<void>>(async () => {});
 
   useEffect(() => {
     thoughtsRef.current = thoughts;
@@ -276,7 +225,7 @@ export function useThoughts(isOnline: boolean) {
   }, [isOnline, loadTodosForThought, selectedThoughtId]);
 
   const saveThought = useCallback(
-    async (rawText: string, runAi: boolean) => {
+    async (rawText: string) => {
       const cleanText = rawText.trim();
       if (!cleanText) {
         return null;
@@ -301,72 +250,15 @@ export function useThoughts(isOnline: boolean) {
       await upsertLocalThought(localThought);
 
       if (!isOnline) {
-        if (runAi) {
-          setLastError("AI requires connection - your thoughts are saved locally.");
-        }
         return externalId;
       }
 
       await syncPendingThoughts();
 
-      if (runAi) {
-        startGenerateTransition(() => {
-          void runAiForThoughtRef.current(externalId);
-        });
-      }
-
       return externalId;
     },
-    [isOnline, startGenerateTransition, syncPendingThoughts],
+    [isOnline, syncPendingThoughts],
   );
-
-  const runAiForThought = useCallback(
-    async (externalId: string) => {
-      if (!isOnline) {
-        setLastError("AI requires connection - your thoughts are saved locally.");
-        return;
-      }
-
-      setThoughts((previousThoughts) =>
-        previousThoughts.map((thought) =>
-          thought.externalId === externalId
-            ? {
-                ...thought,
-                status: "processing",
-                syncStatus: thought.syncStatus === "synced" ? "synced" : "syncing",
-                lastError: null,
-              }
-            : thought,
-        ),
-      );
-
-      try {
-        await apiClient.generateTodos(externalId, readStoredGenerationPreferences());
-        await Promise.all([refreshFromServer(), loadTodosForThought(externalId)]);
-        setLastError(null);
-      } catch (error) {
-        const errorMessage = parseErrorMessage(error);
-        setLastError(errorMessage);
-
-        setThoughts((previousThoughts) =>
-          previousThoughts.map((thought) =>
-            thought.externalId === externalId
-              ? {
-                  ...thought,
-                  status: "failed",
-                  lastError: errorMessage,
-                }
-              : thought,
-          ),
-        );
-      }
-    },
-    [isOnline, loadTodosForThought, refreshFromServer],
-  );
-
-  useEffect(() => {
-    runAiForThoughtRef.current = runAiForThought;
-  }, [runAiForThought]);
 
   const selectThought = useCallback(
     (externalId: string) => {
@@ -455,13 +347,11 @@ export function useThoughts(isOnline: boolean) {
     selectedTodos,
     syncLabel,
     isSyncing,
-    isGenerating,
     lastError,
     saveThought,
     selectThought,
     addTodo,
     toggleTodo,
-    runAiForThought,
     clearLocalData,
     syncPendingThoughts,
     refreshFromServer,

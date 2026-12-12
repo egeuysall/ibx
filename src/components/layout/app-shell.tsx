@@ -66,11 +66,7 @@ import { UNAUTHORIZED_EVENT_NAME, apiClient, ApiError } from "@/lib/apiClient";
 import { ATTACHMENT_CONTENT_TYPES } from "@/lib/attachment-policy";
 import { parseTerminalState, resolveTerminalTodo } from "@/lib/terminal-state";
 import {
-  addQueuedPrompt,
   getCachedTodos,
-  listQueuedPrompts,
-  patchQueuedPrompt,
-  removeQueuedPrompt,
   setCachedTodos,
 } from "@/lib/indexedDb";
 import {
@@ -102,7 +98,6 @@ import { getTodoPageHref } from "@/lib/todo-slug";
 import { cn } from "@/lib/utils";
 import type {
   AttachmentRecord,
-  GenerationPreferences,
   TodoItem,
   TodoPriority,
   TodoRecurrence,
@@ -153,10 +148,6 @@ const PROMPT_AUTOFOCUS_STORAGE_KEY = "ibx:prompt-autofocus";
 const TIME_BLOCK_NOTIFICATIONS_STORAGE_KEY = "ibx:time-block-notifications";
 const ZEN_MODE_STORAGE_KEY = "ibx:zen-mode";
 const SYNC_CLIENT_ID_STORAGE_KEY = "ibx:sync-client-id";
-const AI_AVAILABILITY_NOTES_STORAGE_KEY = "ibx:ai-availability-notes";
-const DEFAULT_AVAILABILITY_NOTES =
-  "Mon-Tue unavailable before 6:00 PM. Wed-Fri unavailable before 5:00 PM. Sunday avoid 11:00 AM-12:00 PM and 7:00-8:00 PM. Hard stop at 10:30 PM daily. I execute about 4x faster than average, but only use 15-30 minutes for truly quick admin tasks; deep work should usually stay 45-120 minutes.";
-const DEFAULT_EXECUTION_SPEED_MULTIPLIER = 4;
 const SHORTCUT_CAPTURE_KEY_PREFIX = "ibx:shortcut-capture:";
 const LOCAL_MANUAL_THOUGHT_ID = "local-manual";
 const NOTE_PREVIEW_LENGTH = 160;
@@ -195,15 +186,6 @@ const TIME_BLOCK_CLOCK_OPTIONS = Array.from({ length: 96 }, (_, index) => {
 
   return { value, label: label.toLowerCase() };
 });
-
-function normalizeAvailabilityNotes(value: string | null | undefined) {
-  const base = value?.trim()?.slice(0, 640) || DEFAULT_AVAILABILITY_NOTES;
-  if (/\b10:30\b|\b22:30\b/i.test(base)) {
-    return base;
-  }
-
-  return `${base}${base.endsWith(".") ? "" : "."} Hard stop at 10:30 PM daily.`;
-}
 
 function getNearestQuarterHourIndex(date: Date) {
   const totalMinutes = date.getHours() * 60 + date.getMinutes();
@@ -309,38 +291,6 @@ function readStoredZenMode() {
   }
 }
 
-function readStoredGenerationPreferences(): GenerationPreferences {
-  if (typeof window === "undefined") {
-    return {
-      autoSchedule: true,
-      includeRelevantLinks: true,
-      requireTaskDescriptions: true,
-      availabilityNotes: DEFAULT_AVAILABILITY_NOTES,
-      executionSpeedMultiplier: DEFAULT_EXECUTION_SPEED_MULTIPLIER,
-    };
-  }
-
-  try {
-    const availabilityNotes = window.localStorage.getItem(
-      AI_AVAILABILITY_NOTES_STORAGE_KEY,
-    );
-    return {
-      autoSchedule: true,
-      includeRelevantLinks: true,
-      requireTaskDescriptions: true,
-      availabilityNotes: normalizeAvailabilityNotes(availabilityNotes),
-      executionSpeedMultiplier: DEFAULT_EXECUTION_SPEED_MULTIPLIER,
-    };
-  } catch {
-    return {
-      autoSchedule: true,
-      includeRelevantLinks: true,
-      requireTaskDescriptions: true,
-      availabilityNotes: DEFAULT_AVAILABILITY_NOTES,
-      executionSpeedMultiplier: DEFAULT_EXECUTION_SPEED_MULTIPLIER,
-    };
-  }
-}
 
 function getLocalDateKey(timestamp: number) {
   const date = new Date(timestamp);
@@ -1056,10 +1006,7 @@ export function AppShell({
   const [todos, setTodos] = useState<TodoItem[]>([]);
   const [hasLoadedTodos, setHasLoadedTodos] = useState(false);
   const [isLoadingTodos, setIsLoadingTodos] = useState(false);
-  const [isGenerating, setIsGenerating] = useState(false);
   const [isAddingTodo, setIsAddingTodo] = useState(false);
-  const [isProcessingQueue, setIsProcessingQueue] = useState(false);
-  const [queuedPromptCount, setQueuedPromptCount] = useState(0);
   const [pendingTodoId, setPendingTodoId] = useState<string | null>(null);
   const [justCompletedZenTodoId, setJustCompletedZenTodoId] = useState<
     string | null
@@ -1082,7 +1029,6 @@ export function AppShell({
   const terminalOpenTimerRef = useRef<number | null>(null);
   const terminalCloseTimerRef = useRef<number | null>(null);
   const hasAppliedInitialAutofocus = useRef(false);
-  const isQueueFlushRunning = useRef(false);
   const holdTimerRef = useRef<number | null>(null);
   const holdAnimationFrameRef = useRef<number | null>(null);
   const holdStartedAtRef = useRef<number | null>(null);
@@ -1305,7 +1251,6 @@ export function AppShell({
       setIsAuthenticated(false);
       setHasLoadedTodos(false);
       setTodos([]);
-      setQueuedPromptCount(0);
 
       const now = Date.now();
       if (now - lastUnauthorizedToastAtRef.current >= 1_500) {
@@ -1362,15 +1307,6 @@ export function AppShell({
     [isAuthenticated, isOnline],
   );
 
-  const refreshQueuedPromptCount = useCallback(async () => {
-    try {
-      const queue = await listQueuedPrompts();
-      setQueuedPromptCount(queue.length);
-    } catch {
-      // Ignore queue read failures to keep UI responsive.
-    }
-  }, []);
-
   const loadTodoAttachments = useCallback(
     async (todoId: string) => {
       await listOfflineAttachments("todo", todoId).catch(() => []);
@@ -1393,104 +1329,6 @@ export function AppShell({
     [isAuthenticated, isOnline],
   );
 
-  const queuePrompt = useCallback(
-    async (text: string, source: "app" | "shortcut") => {
-      const cleanInput = text.trim().slice(0, 8_000);
-      if (!cleanInput) {
-        return null;
-      }
-
-      const queued = await addQueuedPrompt({
-        text: cleanInput,
-        source,
-      });
-      setQueuedPromptCount((previous) => previous + 1);
-      return queued.id;
-    },
-    [],
-  );
-
-  const flushQueuedPrompts = useCallback(async () => {
-    if (!isAuthenticated || !isOnline || isQueueFlushRunning.current) {
-      return;
-    }
-
-    isQueueFlushRunning.current = true;
-    setIsProcessingQueue(true);
-
-    try {
-      const queue = await listQueuedPrompts();
-      setQueuedPromptCount(queue.length);
-
-      if (queue.length === 0) {
-        return;
-      }
-
-      let createdTodos = 0;
-      let updatedTodos = 0;
-      let deletedTodos = 0;
-      let failedItems = 0;
-      let pausedForNetwork = false;
-
-      for (const item of queue) {
-        const nextAttempts = item.attempts + 1;
-        await patchQueuedPrompt(item.id, {
-          status: "processing",
-          attempts: nextAttempts,
-          lastError: null,
-        });
-
-        try {
-          const result = await apiClient.generateTodosFromInput(
-            item.text,
-            readStoredGenerationPreferences(),
-          );
-          createdTodos += result.created;
-          updatedTodos += result.updated ?? 0;
-          deletedTodos += result.deleted ?? 0;
-          await removeQueuedPrompt(item.id);
-        } catch (error) {
-          if (error instanceof ApiError && error.isNetworkError) {
-            pausedForNetwork = true;
-            await patchQueuedPrompt(item.id, {
-              status: "pending",
-              attempts: nextAttempts,
-              lastError: parseErrorMessage(error),
-            });
-            break;
-          }
-
-          failedItems += 1;
-          await patchQueuedPrompt(item.id, {
-            status: "failed",
-            attempts: nextAttempts,
-            lastError: parseErrorMessage(error),
-          });
-        }
-      }
-
-      await refreshQueuedPromptCount();
-
-      if (createdTodos > 0 || updatedTodos > 0 || deletedTodos > 0) {
-        toast.message(
-          `ai applied queued changes: +${createdTodos} / ~${updatedTodos} / -${deletedTodos}`,
-        );
-      }
-
-      if (failedItems > 0) {
-        toast.error(
-          `${failedItems} queued item${failedItems === 1 ? "" : "s"} failed`,
-        );
-      } else if (pausedForNetwork) {
-        toast.message("network unavailable. queued items stay saved offline.");
-      }
-
-      await refreshTodos();
-    } finally {
-      isQueueFlushRunning.current = false;
-      setIsProcessingQueue(false);
-    }
-  }, [isAuthenticated, isOnline, refreshQueuedPromptCount, refreshTodos]);
 
   const flushPendingAttachmentOperations = useCallback(async () => {
     if (!isAuthenticated || !isOnline) {
@@ -1829,19 +1667,13 @@ export function AppShell({
   }, [hasLoadedTodos, isAuthenticated, todos]);
 
   useEffect(() => {
-    void refreshQueuedPromptCount();
-  }, [refreshQueuedPromptCount]);
-
-  useEffect(() => {
     if (!isAuthenticated || !isOnline) {
       return;
     }
 
-    void flushQueuedPrompts();
     void flushPendingOfflineOperations();
   }, [
     flushPendingOfflineOperations,
-    flushQueuedPrompts,
     isAuthenticated,
     isOnline,
   ]);
@@ -1853,14 +1685,12 @@ export function AppShell({
 
     const timer = window.setInterval(() => {
       void refreshTodos();
-      void flushQueuedPrompts();
       void flushPendingOfflineOperations();
     }, 20_000);
 
     return () => window.clearInterval(timer);
   }, [
     flushPendingOfflineOperations,
-    flushQueuedPrompts,
     isAuthenticated,
     refreshTodos,
   ]);
@@ -2014,7 +1844,7 @@ export function AppShell({
 
   const focusPromptInputAtEnd = useCallback(
     (force = false) => {
-      if (!promptAutofocus || isGenerating || isProcessingQueue) {
+      if (!promptAutofocus) {
         return;
       }
 
@@ -2037,7 +1867,7 @@ export function AppShell({
       const cursorPosition = input.value.length;
       input.setSelectionRange(cursorPosition, cursorPosition);
     },
-    [isGenerating, isProcessingQueue, promptAutofocus],
+    [promptAutofocus],
   );
 
   useEffect(() => {
@@ -2131,21 +1961,20 @@ export function AppShell({
           window.sessionStorage.setItem(dedupeKey, "1");
         }
 
-        const queuedId = await queuePrompt(payload.text, payload.source);
-        if (!queuedId) {
+        const text = payload.text.trim().slice(0, 8_000);
+        if (!text) {
           clearShortcutPayloadFromLocation(window.location, filter);
           return;
         }
 
         if (isOnline && isAuthenticated) {
-          toast.message("shortcut received. generating todos…");
-          await flushQueuedPrompts();
+          await apiClient.createManualTodo(text);
+          toast.message("shortcut received. todo added");
+          await refreshTodos();
         } else if (!isOnline) {
-          toast.message(
-            "shortcut received offline. queued for next connection.",
-          );
+          toast.message("shortcut received offline. open it again when connected.");
         } else {
-          toast.message("shortcut received. sign in to process queued items.");
+          toast.message("shortcut received. sign in to add it.");
         }
 
         clearShortcutPayloadFromLocation(window.location, filter);
@@ -2174,7 +2003,7 @@ export function AppShell({
       window.removeEventListener("popstate", consumeShortcutPayload);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [filter, flushQueuedPrompts, isAuthenticated, isOnline, queuePrompt]);
+  }, [filter, isAuthenticated, isOnline, refreshTodos]);
 
   const setActiveFilter = useCallback(
     (nextFilter: TodoFilter) => {
@@ -2239,35 +2068,6 @@ export function AppShell({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [focusPromptInputAtEnd, setActiveFilter]);
-
-  const handleGenerateTodos = async () => {
-    const cleanInput = promptInput.trim();
-    if (!cleanInput) {
-      return;
-    }
-
-    setIsGenerating(true);
-    try {
-      const queuedId = await queuePrompt(cleanInput, "app");
-      if (!queuedId) {
-        return;
-      }
-
-      setPromptInput("");
-
-      if (!isOnline) {
-        toast.message("saved offline. ai will run when connection is back.");
-        await refreshQueuedPromptCount();
-        return;
-      }
-
-      await flushQueuedPrompts();
-    } catch (error) {
-      toastApiError(error);
-    } finally {
-      setIsGenerating(false);
-    }
-  };
 
   const createTodoFromTitle = async (title: string) => {
     const cleanInput = title.trim();
@@ -3525,36 +3325,24 @@ export function AppShell({
                 ref={promptInputRef}
                 value={promptInput}
                 onChange={(event) => setPromptInput(event.target.value)}
-                placeholder="type once, ibx can create, update, schedule"
+                placeholder="add a todo"
                 autoFocus={promptAutofocus}
                 className="h-8 border-0 bg-transparent lowercase text-[0.8rem]! px-0 shadow-none ring-0 focus-visible:border-transparent focus-visible:ring-0 dark:bg-transparent"
                 onKeyDown={(event) => {
                   if (event.key === "Enter") {
                     event.preventDefault();
-                    void handleGenerateTodos();
+                    void handleAddTodo();
                   }
                 }}
-                disabled={isGenerating || isAddingTodo || isProcessingQueue}
+                disabled={isAddingTodo}
               />
               <Button
                 size="sm"
                 variant="outline"
                 onClick={() => void handleAddTodo()}
-                disabled={isGenerating || isAddingTodo || isProcessingQueue}
+                disabled={isAddingTodo}
               >
                 {isAddingTodo ? "adding..." : "add"}
-              </Button>
-              <Button
-                size="sm"
-                onClick={() => void handleGenerateTodos()}
-                disabled={isGenerating || isAddingTodo || isProcessingQueue}
-                title={
-                  queuedPromptCount > 0
-                    ? `${queuedPromptCount} queued`
-                    : undefined
-                }
-              >
-                {isGenerating || isProcessingQueue ? "running..." : "run"}
               </Button>
               <Input
                 ref={searchInputRef}

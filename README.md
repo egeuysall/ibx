@@ -15,7 +15,6 @@ Playback depends on the browser's codec support. Deleted attachment URLs stop wo
 
 - Web app: Next.js 16 + React 19 + shadcn/ui
 - Backend/data: Convex
-- AI: Vercel AI Gateway
 - Auth: password-gated session + API keys (`iak_...`) for CLI/Bearer access
 - Extras: installable PWA, generated Apple Shortcut, TypeScript CLI
 
@@ -23,21 +22,17 @@ Deployed URL: [https://ibx.egeuysal.com](https://ibx.egeuysal.com)
 
 ## What This Project Does
 
-1. You type one thought in the top input (`> type once, generate todos`).
-2. The input is saved to local IndexedDB queue immediately.
-3. If online and authenticated, queued prompts are flushed to `/api/todos/generate`.
-4. AI returns at most 30 actionable todos with date/priority/recurrence.
-5. Todos are persisted in Convex and shown in `today`, `upcoming`, and `archive`.
-
-If offline, prompts stay queued and are sent when connectivity returns.
+1. You type a todo in the top input and press enter.
+2. Online, it is saved to Convex. Offline, it is saved to the local IndexedDB queue and synced when connectivity returns.
+3. Todos show in `today`, `upcoming`, and `archive`.
 
 ## Keyboard Shortcuts
 
 - `Option/Alt + J` → switch to `today` view
 - `Option/Alt + K` → switch to `upcoming` view
 - `Option/Alt + L` → switch to `archive` view
-- `Cmd/Ctrl + Shift + K` → focus the prompt input (`> type once, generate todos`)
-- `Enter` (inside prompt input) → submit prompt and generate todos
+- `Cmd/Ctrl + Shift + K` → focus the prompt input
+- `Enter` (inside prompt input) → add the todo
 - `Cmd/Ctrl + B` → toggle sidebar
 
 ## Moving Parts
@@ -70,14 +65,6 @@ If offline, prompts stay queued and are sent when connectivity returns.
 - API key generation + hashing: [src/lib/api-keys.ts](/Users/egeuysal/Developer/ibx/src/lib/api-keys.ts)
 - API routes: `src/app/api/**`
 
-### AI pipeline and personalization
-
-- AI call + strict todo normalization: [src/lib/ai.ts](/Users/egeuysal/Developer/ibx/src/lib/ai.ts)
-- Context hydration from external profile data:
-  - [src/lib/ege-context.ts](/Users/egeuysal/Developer/ibx/src/lib/ege-context.ts)
-  - Pulls `agents.json`, plus latest 7 diary summaries and latest 7 blog titles.
-- Planning and capping generated todos: [src/lib/todo-planning.ts](/Users/egeuysal/Developer/ibx/src/lib/todo-planning.ts)
-
 ### Convex backend
 
 - Schema: [convex/schema.ts](/Users/egeuysal/Developer/ibx/convex/schema.ts)
@@ -86,7 +73,6 @@ If offline, prompts stay queued and are sent when connectivity returns.
   - Todos: [convex/todos.ts](/Users/egeuysal/Developer/ibx/convex/todos.ts)
   - Sessions: [convex/sessions.ts](/Users/egeuysal/Developer/ibx/convex/sessions.ts)
   - API keys: [convex/apiKeys.ts](/Users/egeuysal/Developer/ibx/convex/apiKeys.ts)
-  - Memories: [convex/memories.ts](/Users/egeuysal/Developer/ibx/convex/memories.ts)
 
 ### CLI + installer + Shortcut
 
@@ -102,9 +88,8 @@ If offline, prompts stay queued and are sent when connectivity returns.
 
 - `sessions`: hashed session tokens and expiry/last-seen
 - `apiKeys`: hashed API keys (`keyHash`), key metadata, revoked timestamp
-- `thoughts`: raw thought captures with sync/AI status
-- `todos`: generated/manual todos with schedule + recurrence + priority
-- `memories`: profile memory + past run summaries used for AI context
+- `thoughts`: raw thought captures with sync status
+- `todos`: todos with schedule + recurrence + priority
 
 ## Environment Variables
 
@@ -115,8 +100,6 @@ Required keys:
 - `CONVEX_DEPLOYMENT`
 - `NEXT_PUBLIC_CONVEX_URL`
 - `NEXT_PUBLIC_CONVEX_SITE_URL`
-- `AI_GATEWAY_API_KEY`
-- `AI_AGENT_MODEL` (default: `openai/gpt-5.4-nano`)
 - `APP_ACCESS_PASSWORD`
 - `NEXT_PUBLIC_SITE_URL` (default deployment URL)
 - `R2_ACCOUNT_ID`, `R2_BUCKET_NAME`, `R2_ACCESS_KEY_ID`, and `R2_SECRET_ACCESS_KEY` for private Cloudflare R2 storage
@@ -173,12 +156,11 @@ Thoughts:
 - `POST /api/thoughts/sync`
 - `GET /api/thoughts/:externalId/todos`
 - `POST /api/thoughts/:externalId/todos`
-- `POST /api/thoughts/:externalId/generate`
 
 Todos:
 
 - `GET /api/todos`
-- `POST /api/todos/generate`
+- `POST /api/todos`
 - `PATCH /api/todos/:todoId`
 
 API keys:
@@ -226,11 +208,11 @@ curl -sS "$IBX_BASE_URL/api/todos?today=2026-04-03" \
   -H "Authorization: Bearer $IBX_API_KEY" \
   -H "Content-Type: application/json"
 
-# generate todos from free text
-curl -sS -X POST "$IBX_BASE_URL/api/todos/generate" \
+# add a todo
+curl -sS -X POST "$IBX_BASE_URL/api/todos" \
   -H "Authorization: Bearer $IBX_API_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"text":"Plan next week: finalize landing page, follow up with 8 leads, and schedule gym"}'
+  -d '{"title":"finalize landing page","priority":1}'
 
 # mark a todo as done
 curl -sS -X PATCH "$IBX_BASE_URL/api/todos/<todoId>" \
@@ -326,7 +308,7 @@ Shortcut behavior:
 
 - asks for text input
 - includes `API Key (Edit Once)` text action (`iak_replace_me`) you set once after install
-- sends direct API request to `POST /api/todos/generate` when online
+- sends direct API request to `POST /api/todos` when online
 - falls back to opening `https://ibx.egeuysal.com/?shortcut=...&source=shortcut` when offline
 
 ## Security Notes
@@ -352,8 +334,3 @@ From repo root:
 ## Notes
 
 - UI is intentionally minimal and terminal-inspired (pure black/white, Geist Mono).
-- Todo generation is intentionally constrained:
-  - max 30 new todos per AI run
-  - duplicate filtering
-  - recurrence/priority normalization
-  - due date auto-rescheduling safeguards

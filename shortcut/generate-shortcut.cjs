@@ -29,7 +29,7 @@ function buildApiSubmitAction(textInput) {
       Authorization: "Bearer iak_placeholder",
     },
     requestBody: {
-      text: "placeholder",
+      title: "placeholder",
     },
   });
 
@@ -47,7 +47,7 @@ function buildApiSubmitAction(textInput) {
     (item) => item?.WFKey?.Value?.string === "Authorization",
   );
   const textField = bodyFields.find(
-    (item) => item?.WFKey?.Value?.string === "text",
+    (item) => item?.WFKey?.Value?.string === "title",
   );
   if (!authorizationHeader || !textField) {
     throw new Error("failed to configure shortcut API action");
@@ -95,7 +95,7 @@ const captureActions = [
   }),
   ...sharedApiKeyActions(),
   URL({
-    url: "https://ibx.egeuysal.com/api/todos/generate",
+    url: "https://ibx.egeuysal.com/api/todos",
   }),
   buildApiSubmitAction(thoughtInput),
 ];

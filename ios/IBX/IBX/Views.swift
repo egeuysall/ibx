@@ -12,13 +12,13 @@ struct CommandBar: View {
             TextField(
                 "",
                 text: $store.commandText,
-                prompt: Text("new todo or ask ibx").foregroundStyle(Color(.secondaryLabel)),
+                prompt: Text("new todo").foregroundStyle(Color(.secondaryLabel)),
                 axis: .vertical
             )
                 .textInputAutocapitalization(.never)
                 .lineLimit(1...3)
                 .submitLabel(.go)
-                .onSubmit { Task { await store.runCommand() } }
+                .onSubmit { Task { await store.addCommandAsTodo() } }
 
             Button {
                 Task { await store.addCommandAsTodo() }
@@ -26,15 +26,6 @@ struct CommandBar: View {
                 Image(systemName: "plus")
             }
             .accessibilityLabel("Add Todo")
-            .disabled(store.commandText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || store.isLoading)
-
-            Button {
-                Task { await store.runCommand() }
-            } label: {
-                Image(systemName: "sparkles")
-            }
-            .accessibilityLabel("Generate with ibx")
-            .buttonStyle(.borderedProminent)
             .disabled(store.commandText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || store.isLoading)
         }
         .padding(.horizontal, 13)
@@ -752,7 +743,7 @@ struct EmptyListView: View {
                 .foregroundStyle(filter.tint)
             Text("No \(filter.title.lowercased()) tasks")
                 .font(.headline)
-            Text(isAuthenticated ? "Use the command bar to add or generate tasks." : "Add tasks offline now. Sign in to sync when ready.")
+            Text(isAuthenticated ? "Use the command bar to add tasks." : "Add tasks offline now. Sign in to sync when ready.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

@@ -13,7 +13,6 @@ import type * as attachments from "../attachments.js";
 import type * as briConnections from "../briConnections.js";
 import type * as cliAuth from "../cliAuth.js";
 import type * as functions from "../functions.js";
-import type * as memories from "../memories.js";
 import type * as publications from "../publications.js";
 import type * as reminders from "../reminders.js";
 import type * as serverAuth from "../serverAuth.js";
@@ -34,7 +33,6 @@ declare const fullApi: ApiFromModules<{
   briConnections: typeof briConnections;
   cliAuth: typeof cliAuth;
   functions: typeof functions;
-  memories: typeof memories;
   publications: typeof publications;
   reminders: typeof reminders;
   serverAuth: typeof serverAuth;

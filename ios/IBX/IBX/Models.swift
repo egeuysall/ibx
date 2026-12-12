@@ -235,14 +235,6 @@ struct TodosResponse: Decodable {
     let todos: [TodoItem]
 }
 
-struct GenerateResponse: Decodable {
-    let ok: Bool
-    let created: Int
-    let updated: Int?
-    let deleted: Int?
-    let message: String?
-}
-
 struct CreateTodoResponse: Decodable {
     let ok: Bool
     let id: String

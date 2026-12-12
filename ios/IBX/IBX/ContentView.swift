@@ -93,7 +93,7 @@ struct SignedOutRootView: View {
             VStack(spacing: 8) {
                 Text("ibx")
                     .font(.largeTitle.weight(.semibold))
-                Text("Sign in to sync your tasks, schedule, and generated todos.")
+                Text("Sign in to sync your tasks, and schedule.")
                     .font(.body)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)

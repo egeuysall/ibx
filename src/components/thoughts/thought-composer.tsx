@@ -11,12 +11,11 @@ import {
   FieldSet,
 } from "@/components/ui/field";
 import { SimpleEditor } from "@/components/tiptap-templates/simple/simple-editor";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 type ThoughtComposerProps = {
   isOnline: boolean;
   isWorking: boolean;
-  onSave: (text: string, runAi: boolean) => Promise<void>;
+  onSave: (text: string) => Promise<void>;
 };
 
 export function ThoughtComposer({ isOnline, isWorking, onSave }: ThoughtComposerProps) {
@@ -34,14 +33,14 @@ export function ThoughtComposer({ isOnline, isWorking, onSave }: ThoughtComposer
     return "Offline mode: thoughts stay local and will sync automatically later.";
   }, [isOnline]);
 
-  const submitThought = async (runAi: boolean) => {
+  const submitThought = async () => {
     if (!canSubmit) {
       return;
     }
 
     setIsSubmitting(true);
     try {
-      await onSave(rawText, runAi);
+      await onSave(rawText);
       setRawText("");
     } finally {
       setIsSubmitting(false);
@@ -75,31 +74,11 @@ export function ThoughtComposer({ isOnline, isWorking, onSave }: ThoughtComposer
             variant="outline"
             size="sm"
             disabled={!canSubmit || isWorking}
-            onClick={() => void submitThought(false)}
+            onClick={() => void submitThought()}
           >
             {isSubmitting ? "Saving..." : "Save"}
           </Button>
 
-          {isOnline ? (
-            <Button
-              size="sm"
-              disabled={!canSubmit || isWorking}
-              onClick={() => void submitThought(true)}
-            >
-              {isSubmitting ? "Saving..." : "Save & run AI"}
-            </Button>
-          ) : (
-            <Tooltip>
-              <TooltipTrigger render={<span className="inline-flex" />}>
-                <Button size="sm" disabled>
-                  Save &amp; run AI
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>
-                AI requires connection - your thoughts are saved locally.
-              </TooltipContent>
-            </Tooltip>
-          )}
         </div>
       </div>
     </section>

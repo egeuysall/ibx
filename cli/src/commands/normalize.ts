@@ -49,10 +49,6 @@ export function normalizeTodosSubcommand(value: string | null) {
     return "set";
   }
 
-  if (value === "run" || value === "r") {
-    return "run";
-  }
-
   if (value === "add" || value === "a" || value === "new" || value === "n") {
     return "add";
   }

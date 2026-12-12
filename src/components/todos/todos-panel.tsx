@@ -109,7 +109,7 @@ export function TodosPanel({
                     onChange={(event) => setTitle(event.target.value)}
                   />
                   <FieldDescription>
-                    Add quick items even before running AI.
+                    Add quick items here.
                   </FieldDescription>
                 </Field>
 
@@ -145,7 +145,7 @@ export function TodosPanel({
                   <EmptyHeader>
                     <EmptyTitle>No todos yet</EmptyTitle>
                     <EmptyDescription>
-                      Run AI or add one manually.
+                      Add one manually.
                     </EmptyDescription>
                   </EmptyHeader>
                 </Empty>

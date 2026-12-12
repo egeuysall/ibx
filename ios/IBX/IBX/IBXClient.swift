@@ -27,10 +27,6 @@ struct IBXClient: Sendable {
         return try await request("/api/todos", method: "POST", body: body)
     }
 
-    func generateTodos(from text: String, today: String = Date.ibxDateKey) async throws -> GenerateResponse {
-        try await request("/api/todos/generate", method: "POST", body: ["text": .string(text), "today": .string(today)])
-    }
-
     func updateTodo(_ id: String, payload: [String: EncodableValue]) async throws {
         let _: OkResponse = try await request("/api/todos/\(id)", method: "PATCH", body: payload)
     }

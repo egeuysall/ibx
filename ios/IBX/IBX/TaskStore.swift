@@ -197,32 +197,6 @@ final class TaskStore {
         }
     }
 
-    func runCommand() async {
-        let text = commandText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return }
-
-        commandText = ""
-
-        if isAuthenticated {
-            await performLoading(nil) {
-                _ = try await client.generateTodos(from: text)
-                let nextTodos = try await client.listTodos()
-                todos = nextTodos
-                try await saveOfflineSnapshot(todos: nextTodos, pendingOperations: [])
-                await syncNotifications()
-            }
-        } else {
-            await enqueue(.init(
-                id: UUID().uuidString,
-                kind: .generate,
-                todoId: nil,
-                text: text,
-                payload: nil,
-                createdAt: Date().millisecondsSince1970
-            ))
-        }
-    }
-
     func toggle(_ todo: TodoItem) async {
         let nextStatus: TodoStatus = todo.status == .done ? .open : .done
         if let index = todos.firstIndex(where: { $0.id == todo.id }) {
@@ -613,9 +587,10 @@ final class TaskStore {
                   !title.isEmpty else { return nil }
             return try await client.createTodo(title: title, payload: payload, localId: operation.todoId).id
         case .generate:
+            // Legacy queued AI prompts from older builds are added as plain todos.
             guard let text = operation.text?.trimmingCharacters(in: .whitespacesAndNewlines),
                   !text.isEmpty else { return nil }
-            _ = try await client.generateTodos(from: text)
+            _ = try await client.createTodo(title: text)
             return nil
         case .update:
             guard let todoId = operation.todoId,

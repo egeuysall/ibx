@@ -33,46 +33,6 @@ API key permissions:
 
 ## Bearer-Key Endpoints
 
-### `POST /api/todos/generate`
-AI todo operator from free text.
-
-Body:
-
-```json
-{
-  "text": "put all upcoming tasks to today and schedule them",
-  "today": "2026-04-03"
-}
-```
-
-- `text` required.
-- `today` optional (`YYYY-MM-DD`), used as reference date.
-
-Behavior:
-- AI can create new todos.
-- AI can update existing todos (title, notes, status, due date, hours, time block, priority, recurrence).
-- AI can delete existing todos.
-- For safety, updates/deletes are restricted to existing todo IDs in your account snapshot.
-- Invalid/non-snapshot mutation IDs are ignored server-side and never executed.
-- Delete operations run only when your prompt includes explicit delete intent (for example: "delete/remove/clear").
-
-Example:
-
-```bash
-curl -sS -X POST "$IBX_BASE_URL/api/todos/generate" \
-  -H "Authorization: Bearer $IBX_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"text":"put all upcoming tasks to today and schedule them"}'
-```
-
-Response fields:
-- `created`: number of new todos created.
-- `updated`: number of existing todos updated.
-- `deleted`: number of existing todos deleted.
-- `droppedMutationOps`: number of AI update/delete ops discarded because IDs were not in the snapshot.
-- `mode`: `"create"` or `"mutate"`.
-- `message`: optional AI status note.
-
 ### `GET /api/todos`
 List all todos.
 
@@ -85,7 +45,7 @@ curl -sS "$IBX_BASE_URL/api/todos?today=2026-04-03" \
 ```
 
 ### `POST /api/todos`
-Create one manual todo without running AI.
+Create one todo.
 
 Body fields:
 - `title`: string, required, max 140 chars
@@ -155,16 +115,6 @@ List todos for a specific thought.
 ```bash
 curl -sS "$IBX_BASE_URL/api/thoughts/<externalId>/todos?today=2026-04-03" \
   -H "Authorization: Bearer $IBX_API_KEY"
-```
-
-### `POST /api/thoughts/:externalId/generate`
-Run AI generation for an existing thought.
-
-```bash
-curl -sS -X POST "$IBX_BASE_URL/api/thoughts/<externalId>/generate" \
-  -H "Authorization: Bearer $IBX_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"today":"2026-04-03"}'
 ```
 
 ### `GET /api/calendar/feed-token`

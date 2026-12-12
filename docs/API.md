@@ -77,7 +77,6 @@ With Bearer auth, returns:
 - `POST /api/thoughts/sync`
 - `GET /api/thoughts/:externalId/todos`
 - `POST /api/thoughts/:externalId/todos`
-- `POST /api/thoughts/:externalId/generate`
 
 #### POST /api/thoughts/sync
 
@@ -106,16 +105,9 @@ With Bearer auth, returns:
 }
 ```
 
-#### POST /api/thoughts/:externalId/generate
-
-Body: empty.
-
-Creates todos from a previously synced thought.
-
 ### Todos
 
 - `GET /api/todos`
-- `POST /api/todos/generate`
 - `PATCH /api/todos/:todoId`
 - `DELETE /api/todos/:todoId`
 
@@ -130,24 +122,6 @@ Creates todos from a previously synced thought.
 - New files are private by default. Upload directly to the short-lived Cloudflare R2 URL returned by `POST /api/attachments/upload-url`, then complete with `POST /api/attachments` and its `uploadToken`.
 - Public files can be downloaded without authentication at `/{username}/{folder-slug}/.../{fileName}`. Moving a file changes its folder path; the previous flat URL remains a compatibility link. `/{username}` lists public files and Bri publications only. Anyone with a public link can access it; noindex is not access control.
 - Files library uploads accept the documented image, document, audio, and video types up to 500 MiB. Todo and thought attachments remain capped at 30 MiB. Signed R2 URLs are never returned by owner-facing API responses.
-
-#### POST /api/todos/generate
-
-```json
-{
-  "text": "finish landing page and email two leads"
-}
-```
-
-Response:
-
-```json
-{
-  "ok": true,
-  "runId": "uuid",
-  "created": 3
-}
-```
 
 #### PATCH /api/todos/:todoId
 
@@ -200,7 +174,7 @@ Typical status codes:
 - `403` forbidden (CSRF/session-origin check failure or API key permission mismatch)
 - `404` resource not found
 - `429` login rate limit
-- `500` internal or AI generation failure
+- `500` internal failure
 
 ## Integration examples
 
@@ -213,11 +187,11 @@ curl -sS https://ibx.egeuysal.com/api/todos \
 ```
 
 ```bash
-curl -sS https://ibx.egeuysal.com/api/todos/generate \
+curl -sS https://ibx.egeuysal.com/api/todos \
   -X POST \
   -H "Authorization: Bearer iak_your_key_here" \
   -H "Content-Type: application/json" \
-  -d '{"text":"draft launch post and follow up with 3 leads"}'
+  -d '{"title":"draft launch post","priority":1}'
 ```
 
 ### Node.js (server-side)

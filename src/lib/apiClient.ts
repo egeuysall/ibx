@@ -2,7 +2,6 @@ import type {
   AttachmentParentKind,
   AttachmentRecord,
   BriConnectionRecord,
-  GenerationPreferences,
   PublicationRecord,
   TodoItem,
   SyncThoughtInput,
@@ -211,20 +210,6 @@ export const apiClient = {
     });
   },
 
-  async generateTodos(
-    externalId: string,
-    preferences?: GenerationPreferences,
-  ) {
-    const today = getLocalDateKey();
-    return requestJson<{ ok: true; created: number }>(
-      `/api/thoughts/${externalId}/generate`,
-      {
-        method: "POST",
-        body: JSON.stringify({ today, preferences }),
-      },
-    );
-  },
-
   async listAllTodos() {
     const today = getLocalDateKey();
     return requestJson<{ todos: TodoItem[] }>(`/api/todos?today=${today}`, {
@@ -278,26 +263,6 @@ export const apiClient = {
     const query = since === null ? "" : `?since=${encodeURIComponent(String(since))}`;
     return requestJson<{ todos: TodoItem[]; serverNow: number }>(`/api/sync${query}`, {
       method: "GET",
-    });
-  },
-
-  async generateTodosFromInput(
-    text: string,
-    preferences?: GenerationPreferences,
-  ) {
-    const today = getLocalDateKey();
-    return requestJson<{
-      ok: true;
-      runId: string;
-      created: number;
-      updated?: number;
-      deleted?: number;
-      droppedMutationOps?: number;
-      mode?: "create" | "mutate";
-      message?: string | null;
-    }>("/api/todos/generate", {
-      method: "POST",
-      body: JSON.stringify({ text, today, preferences }),
     });
   },
 
@@ -482,6 +447,7 @@ export const apiClient = {
     parentId: string;
     folderId?: string;
     file: File;
+    onProgress?: (fraction: number) => void;
   }) {
     const contentType = input.file.type || "application/octet-stream";
     const metadata = { parentKind: input.parentKind, parentId: input.parentId, ...(input.folderId ? { folderId: input.folderId } : {}),
@@ -497,13 +463,27 @@ export const apiClient = {
     if (!limits.allowedContentTypes.includes(contentType)) {
       throw new ApiError("This attachment file type is not supported.", 400);
     }
-    const uploadResponse = await fetch(uploadUrl, {
-      method,
-      headers,
-      body: input.file,
-    });
-    if (!uploadResponse.ok) {
-      throw new ApiError("Attachment upload failed.", uploadResponse.status || 500);
+    if (input.onProgress) {
+      const onProgress = input.onProgress;
+      await new Promise<void>((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open(method, uploadUrl);
+        for (const [name, value] of Object.entries(headers)) xhr.setRequestHeader(name, value);
+        xhr.upload.onprogress = (event) => { if (event.lengthComputable) onProgress(event.loaded / event.total); };
+        xhr.onload = () => xhr.status >= 200 && xhr.status < 300 ? resolve()
+          : reject(new ApiError("Attachment upload failed.", xhr.status || 500));
+        xhr.onerror = () => reject(new ApiError("Attachment upload failed.", 500));
+        xhr.send(input.file);
+      });
+    } else {
+      const uploadResponse = await fetch(uploadUrl, {
+        method,
+        headers,
+        body: input.file,
+      });
+      if (!uploadResponse.ok) {
+        throw new ApiError("Attachment upload failed.", uploadResponse.status || 500);
+      }
     }
 
     return requestJson<{ ok: true; id: string; fileName: string; url: string; publicUrl: string | null; visibility: "private" }>("/api/attachments", {

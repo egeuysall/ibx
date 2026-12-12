@@ -23,7 +23,7 @@ export const CLI_COMMANDS = {
     run: runAuthCommand,
   },
   add: {
-    description: "Turn a thought into a scheduled plan.",
+    description: "Add a todo.",
     examples: [
       'ibx add "plan the launch"',
       'ibx n --input "follow up"',

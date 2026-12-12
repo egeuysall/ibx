@@ -13,7 +13,7 @@ curl -fsSL https://ibx.egeuysal.com/install.sh | bash
 
 ```bash
 ibx login
-ibx add "finish landing page and email two leads" --auto-schedule
+ibx add "finish landing page"
 ibx todos add "email Pat"
 ibx todos list --view today
 ibx page create "write launch notes"
@@ -34,7 +34,7 @@ ibx td
 - `ibx logout`
 - `ibx a o` (short)
 - `ibx self-update` (download the latest `ibx` release asset from GitHub Releases)
-- `ibx add [--input "..."] [--auto-schedule|--no-auto-schedule] [--include-links|--no-include-links] [--require-descriptions|--no-require-descriptions] [--availability-notes "..."]`
+- `ibx add "title"` (same as `ibx todos add`)
 - `ibx n [--input "..."]` (short)
 - `ibx sync [--since <unix-ms>] [--json]`
 - `ibx page create "title" [same flags as todos add]`

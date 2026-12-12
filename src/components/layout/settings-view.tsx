@@ -42,10 +42,7 @@ const FILTER_STORAGE_KEY = "ibx:active-view";
 const PROMPT_AUTOFOCUS_STORAGE_KEY = "ibx:prompt-autofocus";
 const TIME_BLOCK_NOTIFICATIONS_STORAGE_KEY = "ibx:time-block-notifications";
 const ZEN_MODE_STORAGE_KEY = "ibx:zen-mode";
-const AI_AVAILABILITY_NOTES_STORAGE_KEY = "ibx:ai-availability-notes";
 const CALENDAR_FEED_URL_STORAGE_KEY = "ibx:calendar-feed-url";
-const DEFAULT_AVAILABILITY_NOTES =
-  "Mon-Tue unavailable before 6:00 PM. Wed-Fri unavailable before 5:00 PM. Sunday avoid 11:00 AM-12:00 PM and 7:00-8:00 PM. Hard stop at 10:30 PM daily. I execute about 4x faster than average, but only use 15-30 minutes for truly quick admin tasks; deep work should usually stay 45-120 minutes.";
 const PICKER_ITEM_CLASS =
   "border border-input aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:text-background";
 const CLI_INSTALL_COMMAND =
@@ -122,24 +119,6 @@ function readStoredZenMode() {
   }
 }
 
-function readStoredAvailabilityNotes() {
-  if (typeof window === "undefined") {
-    return DEFAULT_AVAILABILITY_NOTES;
-  }
-
-  try {
-    const stored = window.localStorage.getItem(AI_AVAILABILITY_NOTES_STORAGE_KEY);
-    const base = stored?.trim() ? stored.slice(0, 640) : DEFAULT_AVAILABILITY_NOTES;
-    if (/\b10:30\b|\b22:30\b/i.test(base)) {
-      return base;
-    }
-
-    return `${base}${base.endsWith(".") ? "" : "."} Hard stop at 10:30 PM daily.`;
-  } catch {
-    return DEFAULT_AVAILABILITY_NOTES;
-  }
-}
-
 function readStoredCalendarFeedUrl() {
   if (typeof window === "undefined") {
     return null;
@@ -171,9 +150,6 @@ export function SettingsView({ apiKeySession = false }: { apiKeySession?: boolea
   const [timeBlockNotificationsEnabled, setTimeBlockNotificationsEnabled] =
     useState(false);
   const [zenModeEnabled, setZenModeEnabled] = useState(false);
-  const [availabilityNotes, setAvailabilityNotes] = useState(
-    DEFAULT_AVAILABILITY_NOTES,
-  );
   const [hasHydratedPreferences, setHasHydratedPreferences] = useState(false);
   const [keyName, setKeyName] = useState("cli");
   const [keyPermission, setKeyPermission] = useState<ApiKeyPermission>("both");
@@ -371,29 +347,9 @@ export function SettingsView({ apiKeySession = false }: { apiKeySession?: boolea
     setPromptAutofocus(readStoredPromptAutofocus());
     setTimeBlockNotificationsEnabled(readStoredTimeBlockNotifications());
     setZenModeEnabled(readStoredZenMode());
-    setAvailabilityNotes(readStoredAvailabilityNotes());
     setCalendarFeedUrl(readStoredCalendarFeedUrl());
     setHasHydratedPreferences(true);
   }, []);
-
-  useEffect(() => {
-    if (!hasHydratedPreferences) {
-      return;
-    }
-
-    const timeoutId = window.setTimeout(() => {
-      try {
-        window.localStorage.setItem(
-          AI_AVAILABILITY_NOTES_STORAGE_KEY,
-          availabilityNotes.trim().slice(0, 640),
-        );
-      } catch {
-        // Ignore localStorage failures (private mode, blocked storage)
-      }
-    }, 250);
-
-    return () => window.clearTimeout(timeoutId);
-  }, [availabilityNotes, hasHydratedPreferences]);
 
   useEffect(() => {
     if (!apiKeySession) {
@@ -838,30 +794,6 @@ export function SettingsView({ apiKeySession = false }: { apiKeySession?: boolea
                       off
                     </ToggleGroupItem>
                   </ToggleGroup>
-                </div>
-              </div>
-            </section>
-
-            <section className="border-b px-4 py-4 md:px-6">
-              <p className="text-sm">ai scheduling</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                configure your availability so scheduling stays realistic.
-              </p>
-
-              <div className="mt-3 flex flex-col gap-3">
-                <div className="flex flex-col gap-1">
-                  <p className="text-xs text-muted-foreground">
-                    availability notes for ai scheduling
-                  </p>
-                  <textarea
-                    value={availabilityNotes}
-                    onChange={(event) =>
-                      setAvailabilityNotes(event.target.value.slice(0, 640))
-                    }
-                    className="min-h-20 w-full max-w-xl rounded-md border border-input bg-background px-2 py-1.5 text-xs outline-none focus-visible:border-ring"
-                    placeholder={DEFAULT_AVAILABILITY_NOTES}
-                    disabled={!hasHydratedPreferences}
-                  />
                 </div>
               </div>
             </section>

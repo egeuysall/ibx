@@ -2,7 +2,7 @@
 
 This directory generates an Apple Shortcut that captures text and:
 
-- posts directly to `POST https://ibx.egeuysal.com/api/todos/generate` with `Authorization: Bearer iak_...`
+- posts directly to `POST https://ibx.egeuysal.com/api/todos` with `Authorization: Bearer iak_...`
 
 ## Build shortcut file
 

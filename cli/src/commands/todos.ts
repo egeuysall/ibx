@@ -9,7 +9,6 @@ import { color, logEvent, print, printJson, printOk } from "../core/output.js";
 import type { CliConfig, ParsedArgs, TodoItem, TodoPriority, TodoRecurrence } from "../core/types.js";
 import { printTodoList } from "../todos/format.js";
 import { parseEstimatedHours, parsePriority, parseRecurrence, parseTimeBlockStart, parseView } from "../todos/parsing.js";
-import { runAddCommand } from "./add.js";
 import { normalizeTodosSubcommand } from "./normalize.js";
 
 export async function resolveTodoId(
@@ -117,11 +116,6 @@ export async function runTodosCommand(parsed: ParsedArgs) {
     logEvent("info", "todos.today_done", { count: filtered.length });
     print(`${color.bold("today-done")} ${color.gray(String(filtered.length))}`);
     printTodoList(filtered, "archive");
-    return;
-  }
-
-  if (subcommand === "run") {
-    await runAddCommand(parsed);
     return;
   }
 

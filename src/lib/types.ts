@@ -7,14 +7,6 @@ export type TodoRecurrence = "none" | "daily" | "weekly" | "monthly";
 export type TodoSource = "ai" | "manual";
 export type TodoPriority = 1 | 2 | 3;
 
-export type GenerationPreferences = {
-  autoSchedule: boolean;
-  includeRelevantLinks: boolean;
-  requireTaskDescriptions: boolean;
-  availabilityNotes: string | null;
-  executionSpeedMultiplier: number;
-};
-
 export type TodoItem = {
   id: string;
   thoughtId: string;
