@@ -496,26 +496,26 @@ export function FilesLibrary({ terminalStorageKey }: { terminalStorageKey: strin
             {FILTERS.map((item) => <ToggleGroupItem key={item} value={item}>{item}</ToggleGroupItem>)}
           </ToggleGroup>
         </div>
-        {selectedCount > 0 && <div role="toolbar" aria-label="Selected items" className="flex flex-wrap items-center gap-2 border-y border-border py-2">
+        <div role="toolbar" aria-label="Selected items" className="flex flex-wrap items-center gap-2 border-y border-border py-2">
           <span className="mr-auto text-xs text-muted-foreground">{selectedCount} selected</span>
           {inTrash ? <>
-            <Button variant="outline" size="sm" disabled={busy} onClick={() => bulk(async () => { await each([...selected], (id) => patchItem(id, { restore: true })); await loadTrash(); }, "Restored.")}>restore</Button>
-            <Button variant="destructive" size="sm" disabled={busy} onClick={() => setPendingDelete({ files: [...selected], folders: [], label: `${selectedCount} item${selectedCount === 1 ? "" : "s"}`, forever: true })}>delete forever</Button>
+            <Button variant="outline" size="sm" disabled={busy || selectedCount === 0} onClick={() => bulk(async () => { await each([...selected], (id) => patchItem(id, { restore: true })); await loadTrash(); }, "Restored.")}>restore</Button>
+            <Button variant="destructive" size="sm" disabled={busy || selectedCount === 0} onClick={() => setPendingDelete({ files: [...selected], folders: [], label: `${selectedCount} item${selectedCount === 1 ? "" : "s"}`, forever: true })}>delete forever</Button>
           </> : <>
             <Combobox items={moveOptions(selectedFolders)} value={null as { id: string; label: string } | null} itemToStringValue={(option) => option.label}
               onValueChange={(option) => { if (!option) return; const target = option.id === "root" ? null : option.id; bulk(async () => {
                 await each(selectedFolders, (folder) => patchItem(folder.id, { parentFolderId: target }));
                 await each(selectedFiles, (file) => patchItem(file.id, { folderId: target }));
               }, "Moved."); }}>
-              <ComboboxInput aria-label="Move selected to folder" placeholder="move to…" disabled={busy} className="h-8 w-40 border border-border bg-background" />
+              <ComboboxInput aria-label="Move selected to folder" placeholder="move to…" disabled={busy || selectedCount === 0} className="h-8 w-40 border border-border bg-background" />
               <ComboboxContent className="min-w-44 border border-border"><ComboboxEmpty>No folders found.</ComboboxEmpty><ComboboxList>{(option) => <ComboboxItem className="whitespace-nowrap" key={option.id} value={option}>{option.label}</ComboboxItem>}</ComboboxList></ComboboxContent>
             </Combobox>
-            {selectedFiles.length > 0 && (["public", "private"] as const).map((visibility) => <Button key={visibility} variant="outline" size="sm" disabled={busy}
+            {(["public", "private"] as const).map((visibility) => <Button key={visibility} variant="outline" size="sm" disabled={busy || selectedFiles.length === 0}
               onClick={() => bulk(() => each(selectedFiles, (file) => patchItem(file.id, { visibility })), `Made ${visibility}.`)}>make {visibility}</Button>)}
-            <Button variant="destructive" size="sm" disabled={busy} onClick={() => setPendingDelete({ files: selectedFiles.map((file) => file.id), folders: selectedFolders, label: `${selectedCount} item${selectedCount === 1 ? "" : "s"}` })}>delete</Button>
+            <Button variant="destructive" size="sm" disabled={busy || selectedCount === 0} onClick={() => setPendingDelete({ files: selectedFiles.map((file) => file.id), folders: selectedFolders, label: `${selectedCount} item${selectedCount === 1 ? "" : "s"}` })}>delete</Button>
           </>}
-          <Button variant="ghost" size="sm" onClick={() => setSelected(new Set())}>clear</Button>
-        </div>}
+          <Button variant="ghost" size="sm" disabled={selectedCount === 0} onClick={() => setSelected(new Set())}>clear</Button>
+        </div>
         {uploads.length > 0 && <ul aria-label="Uploads" className="flex flex-col gap-2 text-xs">
           {uploads.map((item) => <li key={item.id} className="flex flex-col gap-1">
             <div className="flex items-center justify-between gap-3">
