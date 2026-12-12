@@ -133,21 +133,31 @@ export function FilesLibrary({ terminalStorageKey }: { terminalStorageKey: strin
     setUploads((current) => [...current, ...items]);
     const patch = (id: number, change: Partial<UploadItem>) =>
       setUploads((current) => current.map((item) => item.id === id ? { ...item, ...change } : item));
+    // Hold the first wave until every upload URL is signed. Once one transfer fills the uplink,
+    // new connections stall behind it and the files upload one after another.
+    const firstWave = Math.min(UPLOAD_CONCURRENCY, queue.length);
+    let waiting = firstWave;
+    let release = () => {};
+    const released = new Promise<void>((resolve) => { release = resolve; });
+    const arrive = () => { if (--waiting === 0) release(); };
     async function worker() {
       for (let next = queue.shift(); next; next = queue.shift()) {
         const { id, file } = next;
+        let arrived = false;
+        const beforeSend = () => { arrived = true; arrive(); return released; };
         try {
           await apiClient.uploadAttachmentFile({
             parentKind: "file", parentId: "library", ...(folderId ? { folderId } : {}), file, visibility: "public",
-            onProgress: (fraction) => patch(id, { progress: fraction }),
+            onProgress: (fraction) => patch(id, { progress: fraction }), beforeSend,
           });
           patch(id, { progress: 1, status: "done" });
         } catch (cause) {
+          if (!arrived) arrive();
           patch(id, { status: "error", error: cause instanceof Error ? cause.message : "Upload failed." });
         }
       }
     }
-    await Promise.all(Array.from({ length: Math.min(UPLOAD_CONCURRENCY, queue.length) }, worker));
+    await Promise.all(Array.from({ length: firstWave }, worker));
     try { setPage(await loadAllFiles()); } catch { /* list refreshes on next load */ }
     setTimeout(() => setUploads((current) => current.filter((item) => item.status === "uploading" || item.status === "error")), 3000);
   }, [loadAllFiles]);

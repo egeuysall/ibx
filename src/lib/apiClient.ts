@@ -449,6 +449,8 @@ export const apiClient = {
     file: File;
     visibility?: "public" | "private";
     onProgress?: (fraction: number) => void;
+    /** Awaited after the upload URL is signed and before any bytes are sent. */
+    beforeSend?: () => Promise<void>;
   }) {
     const contentType = input.file.type || "application/octet-stream";
     const metadata = { parentKind: input.parentKind, parentId: input.parentId, ...(input.folderId ? { folderId: input.folderId } : {}),
@@ -464,6 +466,7 @@ export const apiClient = {
     if (!limits.allowedContentTypes.includes(contentType)) {
       throw new ApiError("This attachment file type is not supported.", 400);
     }
+    await input.beforeSend?.();
     if (input.onProgress) {
       const onProgress = input.onProgress;
       await new Promise<void>((resolve, reject) => {
