@@ -23,6 +23,9 @@ import { FilesShell } from "./files-shell";
 import { fileTypeLabel, safeFileUrl, uploadError } from "./file-utils";
 import type { FileRecord, FilesPage, FolderRecord } from "./types";
 
+type UploadItem = { id: number; name: string; progress: number; status: "uploading" | "done" | "error"; error?: string };
+const UPLOAD_CONCURRENCY = 3;
+
 type PendingDelete = { type: "file"; file: FileRecord } | { type: "folder"; folder: FolderRecord };
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -51,6 +54,10 @@ export function FilesLibrary({ terminalStorageKey }: { terminalStorageKey: strin
   const [editingFileName, setEditingFileName] = useState("");
   const [editingFolderId, setEditingFolderId] = useState<string | null>(null);
   const [editingFolderName, setEditingFolderName] = useState("");
+  const [uploads, setUploads] = useState<UploadItem[]>([]);
+  const [dragging, setDragging] = useState(false);
+  const uploadId = useRef(0);
+  const folderRef = useRef<string | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const operation = useRef(false);
   const cancelRename = useRef(false);
@@ -108,6 +115,69 @@ export function FilesLibrary({ terminalStorageKey }: { terminalStorageKey: strin
       setBusy(false);
     }
   }
+
+  useEffect(() => { folderRef.current = currentFolderId; }, [currentFolderId]);
+
+  const uploadFiles = useCallback(async (list: File[]) => {
+    if (list.length === 0) return;
+    const folderId = folderRef.current;
+    const queue: { id: number; file: File }[] = [];
+    const items: UploadItem[] = [];
+    for (const file of list) {
+      const id = ++uploadId.current;
+      const invalid = uploadError(file);
+      items.push({ id, name: file.name, progress: 0, status: invalid ? "error" : "uploading", error: invalid ?? undefined });
+      if (!invalid) queue.push({ id, file });
+    }
+    setUploads((current) => [...current, ...items]);
+    const patch = (id: number, change: Partial<UploadItem>) =>
+      setUploads((current) => current.map((item) => item.id === id ? { ...item, ...change } : item));
+    async function worker() {
+      for (let next = queue.shift(); next; next = queue.shift()) {
+        const { id, file } = next;
+        try {
+          const created = await apiClient.uploadAttachmentFile({
+            parentKind: "file", parentId: "library", ...(folderId ? { folderId } : {}), file,
+            onProgress: (fraction) => patch(id, { progress: fraction }),
+          });
+          await request(`/api/files/${encodeURIComponent(created.id)}`, {
+            method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ visibility: "public" }),
+          });
+          patch(id, { progress: 1, status: "done" });
+        } catch (cause) {
+          patch(id, { status: "error", error: cause instanceof Error ? cause.message : "Upload failed." });
+        }
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(UPLOAD_CONCURRENCY, queue.length) }, worker));
+    try { setPage(await loadAllFiles()); } catch { /* list refreshes on next load */ }
+    setTimeout(() => setUploads((current) => current.filter((item) => item.status === "uploading" || item.status === "error")), 3000);
+  }, [loadAllFiles]);
+
+  useEffect(() => {
+    let depth = 0;
+    const hasFiles = (event: DragEvent) => Array.from(event.dataTransfer?.types ?? []).includes("Files");
+    const enter = (event: DragEvent) => { if (!hasFiles(event)) return; event.preventDefault(); depth += 1; setDragging(true); };
+    const over = (event: DragEvent) => { if (hasFiles(event)) event.preventDefault(); };
+    const leave = (event: DragEvent) => { if (!hasFiles(event)) return; depth = Math.max(0, depth - 1); if (depth === 0) setDragging(false); };
+    const drop = (event: DragEvent) => {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      depth = 0;
+      setDragging(false);
+      void uploadFiles(Array.from(event.dataTransfer?.files ?? []));
+    };
+    window.addEventListener("dragenter", enter);
+    window.addEventListener("dragover", over);
+    window.addEventListener("dragleave", leave);
+    window.addEventListener("drop", drop);
+    return () => {
+      window.removeEventListener("dragenter", enter);
+      window.removeEventListener("dragover", over);
+      window.removeEventListener("dragleave", leave);
+      window.removeEventListener("drop", drop);
+    };
+  }, [uploadFiles]);
 
   async function changeVisibility(file: FileRecord, isPublic: boolean) {
     const visibility = isPublic ? "public" : "private";
@@ -207,19 +277,12 @@ export function FilesLibrary({ terminalStorageKey }: { terminalStorageKey: strin
   return (
     <>
       <FilesShell username={page?.username ?? null} terminalStorageKey={terminalStorageKey}>
-        <input ref={picker} className="sr-only" tabIndex={-1} aria-label="Choose a file to upload" type="file"
-          accept={ATTACHMENT_CONTENT_TYPES.join(",")} disabled={busy || loading}
+        <input ref={picker} className="sr-only" tabIndex={-1} aria-label="Choose files to upload" type="file" multiple
+          accept={ATTACHMENT_CONTENT_TYPES.join(",")} disabled={loading}
           onChange={(event) => {
-            const file = event.target.files?.[0];
+            const files = Array.from(event.target.files ?? []);
             event.target.value = "";
-            if (!file) return;
-            const invalid = uploadError(file);
-            if (invalid) { toast.error(invalid); return; }
-            void run(async () => {
-              await apiClient.uploadAttachmentFile({ parentKind: "file", parentId: "library", ...(currentFolderId ? { folderId: currentFolderId } : {}), file });
-              toast.success("File uploaded privately.");
-              await refresh();
-            });
+            void uploadFiles(files);
           }} />
         <div className="flex flex-wrap items-center justify-between gap-3" aria-label="File folders">
           <nav aria-label="Folder location" className="flex min-w-0 flex-wrap items-center gap-1 text-sm">
@@ -230,7 +293,7 @@ export function FilesLibrary({ terminalStorageKey }: { terminalStorageKey: strin
             </span>)}
           </nav>
           <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">
-            <Button variant="default" disabled={busy || loading} onClick={() => picker.current?.click()}>upload file</Button>
+            <Button variant="default" disabled={loading} onClick={() => picker.current?.click()}>upload files</Button>
             <form className="flex min-w-0 flex-1 items-center gap-2" onSubmit={(event) => {
               event.preventDefault();
               void run(async () => {
@@ -253,6 +316,19 @@ export function FilesLibrary({ terminalStorageKey }: { terminalStorageKey: strin
           <span aria-hidden="true" className="font-mono text-sm text-muted-foreground">&gt;</span>
           <Input id="files-search" type="search" aria-label="Search files" placeholder="search files" value={search} onChange={(event) => setSearch(event.target.value)} className="h-8 min-w-0 flex-1 rounded-none border-0 bg-transparent p-0 shadow-none focus-visible:ring-0" />
         </div>
+        {uploads.length > 0 && <ul aria-label="Uploads" className="flex flex-col gap-2 text-xs">
+          {uploads.map((item) => <li key={item.id} className="flex flex-col gap-1">
+            <div className="flex items-center justify-between gap-3">
+              <span className="min-w-0 truncate">{item.name}</span>
+              <span className={item.status === "error" ? "shrink-0 text-destructive" : "shrink-0 text-muted-foreground"}>
+                {item.status === "error" ? item.error : item.status === "done" ? "public" : `${Math.round(item.progress * 100)}%`}
+              </span>
+            </div>
+            <div role="progressbar" aria-label={`Uploading ${item.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(item.progress * 100)} className="h-1 w-full bg-border">
+              <div className={item.status === "error" ? "h-full bg-destructive" : "h-full bg-foreground transition-[width]"} style={{ width: `${item.status === "error" ? 100 : item.progress * 100}%` }} />
+            </div>
+          </li>)}
+        </ul>}
         {error && <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive">
           <p>{error}</p><Button variant="outline" size="sm" disabled={busy} onClick={() => void run(refresh)}>retry</Button>
         </div>}
@@ -299,7 +375,7 @@ export function FilesLibrary({ terminalStorageKey }: { terminalStorageKey: strin
                   <TableCell><div className="flex items-center gap-2">
                     <Combobox items={folderOptions} value={selectedFolder} itemToStringValue={(option) => option.label}
                       onValueChange={(option) => { if (option) void run(() => moveFile(file, option.id === "root" ? null : option.id)); }}>
-                      <ComboboxInput aria-label={`Move ${file.fileName} to folder`} disabled={busy} className="h-8 w-40" />
+                      <ComboboxInput aria-label={`Move ${file.fileName} to folder`} disabled={busy} className="h-8 w-40 border border-border bg-background" />
                       <ComboboxContent className="min-w-44 border border-border"><ComboboxEmpty>No folders found.</ComboboxEmpty><ComboboxList>{(option) => <ComboboxItem className="whitespace-nowrap" key={option.id} value={option}>{option.label}</ComboboxItem>}</ComboboxList></ComboboxContent>
                     </Combobox>
                     {publicUrl && <Button variant="outline" size="sm" disabled={busy} onClick={() => void run(async () => { await navigator.clipboard.writeText(new URL(publicUrl, window.location.origin).href); toast.success("Public link copied."); })}>copy public link</Button>}
@@ -312,6 +388,9 @@ export function FilesLibrary({ terminalStorageKey }: { terminalStorageKey: strin
             </Table>
           </div>}
       </FilesShell>
+      {dragging && <div aria-hidden className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center border-2 border-dashed border-foreground bg-background/80 font-mono text-sm">
+        drop files to upload{currentFolderId ? ` to ${folderById.get(currentFolderId)?.name ?? "folder"}` : ""}
+      </div>}
       <Dialog open={preview !== null} onOpenChange={(open) => { if (!open) setPreview(null); }}>
         <DialogContent className="max-w-[min(56rem,calc(100%-2rem))] gap-3 p-3 sm:max-w-3xl">
           <DialogHeader className="pe-8">
