@@ -447,11 +447,12 @@ export const apiClient = {
     parentId: string;
     folderId?: string;
     file: File;
+    visibility?: "public" | "private";
     onProgress?: (fraction: number) => void;
   }) {
     const contentType = input.file.type || "application/octet-stream";
     const metadata = { parentKind: input.parentKind, parentId: input.parentId, ...(input.folderId ? { folderId: input.folderId } : {}),
-      fileName: input.file.name, contentType, size: input.file.size };
+      fileName: input.file.name, contentType, size: input.file.size, ...(input.visibility ? { visibility: input.visibility } : {}) };
     const { uploadUrl, limits, method, headers, uploadToken } = await requestJson<{
       uploadUrl: string; limits: { maxBytes: number; allowedContentTypes: string[] };
       method: "PUT"; headers: Record<string, string>; uploadToken: string;
@@ -486,7 +487,7 @@ export const apiClient = {
       }
     }
 
-    return requestJson<{ ok: true; id: string; fileName: string; url: string; publicUrl: string | null; visibility: "private" }>("/api/attachments", {
+    return requestJson<{ ok: true; id: string; fileName: string; url: string; publicUrl: string | null; visibility: "public" | "private" }>("/api/attachments", {
       method: "POST", body: JSON.stringify({ uploadToken }),
     });
   },

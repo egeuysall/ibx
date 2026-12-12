@@ -24,7 +24,8 @@ import { fileTypeLabel, safeFileUrl, uploadError } from "./file-utils";
 import type { FileRecord, FilesPage, FolderRecord } from "./types";
 
 type UploadItem = { id: number; name: string; progress: number; status: "uploading" | "done" | "error"; error?: string };
-const UPLOAD_CONCURRENCY = 3;
+// Browsers open at most six HTTP/1.1 connections to the storage host.
+const UPLOAD_CONCURRENCY = 6;
 
 type PendingDelete = { type: "file"; file: FileRecord } | { type: "folder"; folder: FolderRecord };
 
@@ -136,12 +137,9 @@ export function FilesLibrary({ terminalStorageKey }: { terminalStorageKey: strin
       for (let next = queue.shift(); next; next = queue.shift()) {
         const { id, file } = next;
         try {
-          const created = await apiClient.uploadAttachmentFile({
-            parentKind: "file", parentId: "library", ...(folderId ? { folderId } : {}), file,
+          await apiClient.uploadAttachmentFile({
+            parentKind: "file", parentId: "library", ...(folderId ? { folderId } : {}), file, visibility: "public",
             onProgress: (fraction) => patch(id, { progress: fraction }),
-          });
-          await request(`/api/files/${encodeURIComponent(created.id)}`, {
-            method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ visibility: "public" }),
           });
           patch(id, { progress: 1, status: "done" });
         } catch (cause) {
