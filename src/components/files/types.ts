@@ -12,6 +12,8 @@ export type FileRecord = {
   url: string;
   publicUrl: string | null;
   storageProvider: "convex" | "r2";
+  expiresAt?: number;
+  views?: number;
 };
 
 export type FolderRecord = {
@@ -20,6 +22,7 @@ export type FolderRecord = {
   slug: string;
   parentFolderId: string | null;
   path: string[];
+  shared?: boolean;
 };
 
 export type FilesPage = {

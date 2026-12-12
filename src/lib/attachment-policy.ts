@@ -13,3 +13,8 @@ export const ATTACHMENT_CONTENT_TYPES = [
 export function isAllowedAttachmentSize(size: number, parentKind?: "todo" | "thought" | "file") {
   return Number.isSafeInteger(size) && size > 0 && size <= (parentKind === "file" ? MAX_LIBRARY_FILE_BYTES : MAX_ATTACHMENT_BYTES);
 }
+
+/** Files attached to a task or thought are filed under notes/ unless a folder was chosen. */
+export function defaultAttachmentDirectory(input: { parentKind: string; directory?: string; folderId?: string }) {
+  return input.directory || (input.parentKind !== "file" && !input.folderId ? "notes" : undefined);
+}

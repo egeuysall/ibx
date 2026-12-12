@@ -8,6 +8,7 @@ const uploadMetadataShape = z.object({
   folderId: z.string().regex(/^[a-z0-9]{20,64}$/).optional(),
   directory: z.string().trim().min(1).max(1400).optional(),
   visibility: z.enum(["public", "private"]).optional(),
+  replaceId: z.string().regex(/^[a-z0-9]{20,64}$/).optional(),
   fileName: z.string().trim().min(1).max(180),
   contentType: z.string().refine((value) => ATTACHMENT_CONTENT_TYPES.includes(value)),
   size: z.number().int().min(1),

@@ -1,4 +1,4 @@
-export type FileSortKey = "name" | "type" | "modified" | "public";
+export type FileSortKey = "name" | "type" | "modified" | "public" | "views";
 export type FileSort = { key: FileSortKey; direction: "asc" | "desc" } | null;
 
 /** Click order on a column: ascending, descending, then back to the default order. */
@@ -9,7 +9,7 @@ export function nextSort(current: FileSort, key: FileSortKey): FileSort {
 
 const byName = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
 
-export function sortFiles<T extends { fileName: string; createdAt: number; visibility: string }>(
+export function sortFiles<T extends { fileName: string; createdAt: number; visibility: string; views?: number }>(
   files: T[], sort: FileSort, typeOf: (file: T) => string,
 ) {
   if (!sort) return files;
@@ -18,6 +18,7 @@ export function sortFiles<T extends { fileName: string; createdAt: number; visib
     type: (a, b) => byName(typeOf(a), typeOf(b)),
     modified: (a, b) => a.createdAt - b.createdAt,
     public: (a, b) => byName(a.visibility, b.visibility),
+    views: (a, b) => (a.views ?? 0) - (b.views ?? 0),
   };
   const sign = sort.direction === "asc" ? 1 : -1;
   return [...files].sort((a, b) => sign * compare[sort.key](a, b) || byName(a.fileName, b.fileName));
@@ -34,7 +35,7 @@ const SORT_STORAGE_KEY = "ibx.files.sort";
 
 export function parseSort(raw: string | null): FileSort {
   const [key, direction] = (raw ?? "").split(":");
-  if (!["name", "type", "modified", "public"].includes(key!) || (direction !== "asc" && direction !== "desc")) return null;
+  if (!["name", "type", "modified", "public", "views"].includes(key!) || (direction !== "asc" && direction !== "desc")) return null;
   return { key: key as FileSortKey, direction };
 }
 

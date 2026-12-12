@@ -7,6 +7,7 @@ import {
   validateApiKeyPermission,
   validateCsrfForSessionAuth,
 } from "@/lib/auth-server";
+import { defaultAttachmentDirectory } from "@/lib/attachment-policy";
 import { api, convex } from "@/lib/convex-server";
 import { uploadMetadataSchema } from "@/lib/file-upload-token";
 import { createR2Upload } from "@/lib/r2-storage";
@@ -30,7 +31,8 @@ export async function POST(request: NextRequest) {
   if (body && Object.keys(body).length > 0) {
     const metadata = uploadMetadataSchema.safeParse(body);
     if (!metadata.success) return NextResponse.json({ error: "Invalid file metadata, unsupported type, or file exceeds its upload size limit." }, { status: 400 });
-    const { directory, folderId: requestedFolderId, ...input } = metadata.data;
+    const { directory: requestedDirectory, folderId: requestedFolderId, ...input } = metadata.data;
+    const directory = input.replaceId ? undefined : defaultAttachmentDirectory({ ...input, directory: requestedDirectory, folderId: requestedFolderId });
     let folderId = requestedFolderId;
     if (directory) {
       const path = directory.trim().replace(/^\/+|\/+$/g, "").split("/");

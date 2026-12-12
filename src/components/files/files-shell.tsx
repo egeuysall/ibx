@@ -161,7 +161,7 @@ export function FilesShell({ children, username, terminalStorageKey }: { childre
         <SidebarRail />
       </Sidebar>
       <SidebarInset className="flex min-h-dvh min-w-0 flex-col">
-        <header className="sticky top-0 flex h-12 shrink-0 items-center justify-between gap-3 border-b bg-background px-4 md:px-6">
+        <header className="sticky top-0 z-10 flex h-12 shrink-0 items-center justify-between gap-3 border-b bg-background px-4 md:px-6">
           <div className="flex items-center gap-2">
             <SidebarTrigger className="md:hidden" size="icon-sm" variant="ghost" />
             <h1 className="text-sm text-muted-foreground">{"> files"}</h1>

@@ -2,7 +2,7 @@
 /// <reference types="vite/client" />
 import { convexTest } from "convex-test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import schema from "./schema";
 import type { Id } from "./_generated/dataModel";
 
@@ -358,5 +358,75 @@ describe("attachment privacy", () => {
     expect((await t.query(api.attachments.paginateFiles, {
       ...auth, ownerKey: "owner-b", paginationOpts: { numItems: 2, cursor: null },
     })).page).toHaveLength(0);
+  });
+});
+
+describe("trash, replace, sharing and links", () => {
+  const make = (t: ReturnType<typeof convexTest>, extra: Record<string, unknown> = {}) =>
+    t.mutation(api.attachments.createR2Attachment, { ...upload, visibility: "public", ...extra });
+  const byName = (t: ReturnType<typeof convexTest>) =>
+    t.query(api.attachments.getPublicAttachment, { ...auth, fileName: "report.pdf" });
+
+  it("keeps a deleted file restorable and hidden until restored", async () => {
+    const t = convexTest(schema, modules);
+    const { id } = await make(t);
+    await t.mutation(api.attachments.deleteAttachment, { ...auth, attachmentId: id });
+    expect(await byName(t)).toBeNull();
+    expect(await t.query(api.files.getPublicById, { serverToken: auth.serverToken, id })).toBeNull();
+    expect(await t.query(api.files.listTrash, auth)).toHaveLength(1);
+    expect(await t.mutation(api.files.restoreFile, { ...auth, ownerKey: "owner-b", attachmentId: id })).toBe(false);
+    expect(await t.mutation(api.files.restoreFile, { ...auth, attachmentId: id })).toBe(true);
+    expect((await byName(t))?._id).toBe(id);
+    expect(await t.mutation(api.files.purgeFile, { ...auth, attachmentId: id })).toBe(false);
+  });
+
+  it("replaces contents under the same id and name, and restores the old version beside it", async () => {
+    const t = convexTest(schema, modules);
+    const { id } = await make(t);
+    const replacement = { ...auth, attachmentId: id, r2Key: "objects/report-2", contentType: "application/pdf", size: 200 };
+    expect(await t.mutation(api.files.replaceContent, replacement)).toEqual({ id, fileName: "report.pdf" });
+    await t.mutation(api.files.replaceContent, replacement);
+    await expect(t.mutation(api.files.replaceContent, { ...replacement, r2Key: "objects/x", contentType: "image/png" })).rejects.toThrow("same type");
+    expect(await byName(t)).toMatchObject({ _id: id, r2Key: "objects/report-2", size: 200 });
+    const [old] = await t.query(api.files.listTrash, auth);
+    expect(old).toMatchObject({ r2Key: "objects/report-1", size: 100 });
+    await t.mutation(api.files.restoreFile, { ...auth, attachmentId: old!._id });
+    expect((await byName(t))?._id).toBe(id);
+  });
+
+  it("turns an expiring link private only for the latest expiry", async () => {
+    const t = convexTest(schema, modules);
+    const { id } = await make(t);
+    await expect(t.mutation(api.files.setExpiry, { ...auth, attachmentId: id, expiresAt: Date.now() - 1 })).rejects.toThrow("future");
+    const expiresAt = Date.now() + 60_000;
+    await t.mutation(api.files.setExpiry, { ...auth, attachmentId: id, expiresAt });
+    await t.mutation(internal.files.expire, { attachmentId: id, expiresAt: expiresAt - 1 });
+    expect((await byName(t))?._id).toBe(id);
+    await t.mutation(internal.files.expire, { attachmentId: id, expiresAt });
+    expect(await byName(t)).toBeNull();
+  });
+
+  it("shares only public files of a shared folder", async () => {
+    const t = convexTest(schema, modules);
+    const folderId = await t.mutation(api.attachments.createFileFolder, { ...auth, name: "Physics" });
+    await make(t, { folderId });
+    await make(t, { folderId, fileName: "Secret.pdf", r2Key: "objects/secret", visibility: "private" });
+    const get = () => t.query(api.files.getSharedFolder, { serverToken: auth.serverToken, folderId });
+    expect(await get()).toBeNull();
+    await t.mutation(api.files.setFolderShared, { ...auth, folderId, shared: true });
+    expect((await get())?.files.map((file) => file.fileName)).toEqual(["report.pdf"]);
+  });
+
+  it("moves folders but never into themselves, and counts views", async () => {
+    const t = convexTest(schema, modules);
+    const outer = await t.mutation(api.attachments.createFileFolder, { ...auth, name: "Outer" });
+    const inner = await t.mutation(api.attachments.createFileFolder, { ...auth, name: "Inner", parentFolderId: outer });
+    await expect(t.mutation(api.files.moveFolder, { ...auth, folderId: outer, parentFolderId: inner })).rejects.toThrow("into itself");
+    expect(await t.mutation(api.files.moveFolder, { ...auth, folderId: inner, parentFolderId: null })).toBe(true);
+    const { id } = await make(t);
+    await t.mutation(api.files.recordView, { serverToken: auth.serverToken, attachmentId: id });
+    await t.mutation(api.files.recordView, { serverToken: auth.serverToken, attachmentId: id });
+    const { page } = await t.query(api.attachments.paginateFiles, { ...auth, paginationOpts: { numItems: 10, cursor: null } });
+    expect(page[0]).toMatchObject({ views: 2 });
   });
 });

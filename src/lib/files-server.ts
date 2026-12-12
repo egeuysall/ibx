@@ -17,6 +17,7 @@ export function serializeFile(file: Doc<"attachments">, origin: string, username
     fileName: file.fileName, contentType: file.contentType, size: file.size,
     status: file.status, visibility, createdAt: file.createdAt, updatedAt: file.updatedAt,
     storageProvider: file.storageProvider ?? "convex",
+    ...(file.expiresAt ? { expiresAt: file.expiresAt } : {}),
     url: publicUrl ?? `${origin}/api/attachments/${file._id}/file`, publicUrl,
   };
 }
@@ -79,7 +80,12 @@ export async function migrateFileToR2(file: Doc<"attachments">) {
   return { ...file, r2Key, storageProvider: "r2" as const };
 }
 
+/** Moves a file to trash. Its bytes stay until it is purged. */
 export async function deleteStoredFile(file: Doc<"attachments">) {
-  if (file.r2Key) await deleteR2Object(file.r2Key);
   return convex.mutation(api.attachments.deleteAttachment, { ownerKey: file.ownerKey ?? null, attachmentId: file._id });
+}
+
+export async function purgeStoredFile(file: Doc<"attachments">) {
+  if (file.r2Key) await deleteR2Object(file.r2Key);
+  return convex.mutation(api.files.purgeFile, { ownerKey: file.ownerKey ?? null, attachmentId: file._id });
 }

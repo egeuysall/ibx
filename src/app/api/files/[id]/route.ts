@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getRouteAuth, getRouteAuthOwnerKey, getRouteAuthUsername, unauthorizedJson, validateApiKeyPermission, validateCsrfForSessionAuth } from "@/lib/auth-server";
 import { api, convex } from "@/lib/convex-server";
-import { deleteStoredFile, migrateFileToR2, serializeFile } from "@/lib/files-server";
+import { deleteStoredFile, migrateFileToR2, purgeStoredFile, serializeFile } from "@/lib/files-server";
 import { buildFolderPaths, folderSlug } from "@/lib/file-folders";
 import { DELETE as deleteAttachment } from "../../attachments/[attachmentId]/route";
 import type { Doc } from "../../../../../convex/_generated/dataModel";
@@ -68,6 +68,16 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
       return NextResponse.json({ error: "Could not delete the folder. Reload and retry; any files already deleted stay deleted." }, { status: 500 });
     }
   }
+  if (request.nextUrl.searchParams.get("forever") === "1") {
+    const auth = await getRouteAuth(request);
+    if (!auth) return unauthorizedJson();
+    const denied = validateCsrfForSessionAuth(request, auth) ?? validateApiKeyPermission(request, auth);
+    if (denied) return denied;
+    const file = (await convex.query(api.files.listTrash, { ownerKey: getRouteAuthOwnerKey(auth) })).find((item) => item._id === id);
+    if (!file) return NextResponse.json({ error: "File is not in the trash." }, { status: 404 });
+    await purgeStoredFile(file);
+    return NextResponse.json({ ok: true });
+  }
   return deleteAttachment(request, { params: Promise.resolve({ attachmentId: id }) });
 }
 
@@ -107,6 +117,32 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       file.folderId ? paths.get(file.folderId) ?? [] : []);
     return NextResponse.json({ ok: true, id: result.id, fileName: result.fileName, url: result.url, publicUrl: result.publicUrl },
       { headers: { "Cache-Control": "private, no-store" } });
+  }
+  const isId = (value: unknown) => typeof value === "string" && /^[a-z0-9]{20,64}$/.test(value);
+  if (body?.restore === true) {
+    const restored = await convex.mutation(api.files.restoreFile, { ownerKey, attachmentId: id as never });
+    return restored ? NextResponse.json({ ok: true }) : NextResponse.json({ error: "File is not in the trash." }, { status: 404 });
+  }
+  if (body && (body.expiresAt === null || Number.isSafeInteger(body.expiresAt))) {
+    try {
+      const ok = await convex.mutation(api.files.setExpiry, { ownerKey, attachmentId: id as never, expiresAt: body.expiresAt });
+      return ok ? NextResponse.json({ ok: true }) : NextResponse.json({ error: "File not found." }, { status: 404 });
+    } catch {
+      return NextResponse.json({ error: "Only public files can expire, and only in the future." }, { status: 400 });
+    }
+  }
+  if (typeof body?.shared === "boolean") {
+    const ok = await convex.mutation(api.files.setFolderShared, { ownerKey, folderId: id as never, shared: body.shared });
+    return ok ? NextResponse.json({ ok: true }) : NextResponse.json({ error: "Folder not found." }, { status: 404 });
+  }
+  if (body && (body.parentFolderId === null || isId(body.parentFolderId))) {
+    try {
+      const ok = await convex.mutation(api.files.moveFolder, { ownerKey, folderId: id as never, parentFolderId: body.parentFolderId });
+      return ok ? NextResponse.json({ ok: true }) : NextResponse.json({ error: "Folder not found." }, { status: 404 });
+    } catch (error) {
+      const message = error instanceof Error ? error.message.match(/A folder[^.]*\.|Folders can[^.]*\./)?.[0] : null;
+      return NextResponse.json({ error: message ?? "Could not move the folder." }, { status: 400 });
+    }
   }
   if (body && (body.folderId === null || (typeof body.folderId === "string" && /^[a-z0-9]{20,64}$/.test(body.folderId)))) {
     const moved = await convex.mutation(api.attachments.moveFileToFolder, {

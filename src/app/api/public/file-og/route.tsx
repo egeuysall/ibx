@@ -1,5 +1,6 @@
 import { ImageResponse } from "next/og";
 import { NextRequest, NextResponse } from "next/server";
+import { api, convex } from "@/lib/convex-server";
 import { fileTypeLabel } from "@/components/files/file-utils";
 import { findPublicFile, formatBytes } from "@/lib/public-file-lookup";
 import { storedFileUrl } from "@/lib/files-server";
@@ -12,7 +13,8 @@ const MAX_EMBED_BYTES = 8 * 1024 * 1024;
 export async function GET(request: NextRequest) {
   const username = request.nextUrl.searchParams.get("u") ?? "";
   const filePath = (request.nextUrl.searchParams.get("p") ?? "").split("/").filter(Boolean);
-  const file = await findPublicFile(username, filePath).catch(() => null);
+  const id = request.nextUrl.searchParams.get("id") ?? "";
+  const file = await (id ? convex.query(api.files.getPublicById, { id }) : findPublicFile(username, filePath)).catch(() => null);
   if (!file) return NextResponse.json({ error: "File not found." }, { status: 404 });
   const name = truncateName(file.fileName, 40);
   const ext = file.fileName.includes(".") ? file.fileName.split(".").pop()!.slice(0, 5).toUpperCase() : "";
@@ -45,7 +47,7 @@ export async function GET(request: NextRequest) {
           <div style={{ fontSize: 26, color: "#a3a3a3" }}>{`${fileTypeLabel(file.contentType)} · ${formatBytes(file.size)}`}</div>
           <div style={{ fontSize: 44, lineHeight: 1.2, wordBreak: "break-all" }}>{name}</div>
         </div>
-        <div style={{ fontSize: 20, color: "#737373" }}>{`@${username.toLowerCase()} · ibx.egeuysal.com`}</div>
+        <div style={{ fontSize: 20, color: "#737373" }}>{username ? `@${username.toLowerCase()} · ibx.egeuysal.com` : "ibx.egeuysal.com"}</div>
       </div>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 600, height: 630, padding: 40, background: "#0d0d0d" }}>
         {preview && box ? (

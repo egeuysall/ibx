@@ -118,7 +118,7 @@ async function getActiveAttachment(
   return attachment;
 }
 
-async function reserveFileName(ctx: MutationCtx, ownerKey: string | null, name: string, folderId?: Id<"fileFolders">, excludeId?: Id<"attachments">) {
+export async function reserveFileName(ctx: MutationCtx, ownerKey: string | null, name: string, folderId?: Id<"fileFolders">, excludeId?: Id<"attachments">) {
   const baseName = normalizeFileName(name);
   let fileName = baseName;
   // Reserve deleted names too so a shared URL never points at a later upload.
@@ -148,11 +148,12 @@ function validateR2Key(r2Key: string) {
 }
 
 async function findPublicAttachment(ctx: QueryCtx, ownerKey: string | null, fileName: string) {
-  const attachment = await ctx.db.query("attachments")
+  // Trashed and replaced versions share the name, so skip past them.
+  const matches = await ctx.db.query("attachments")
     .withIndex("by_ownerKey_and_fileName_and_createdAt", (q) =>
       q.eq("ownerKey", ownerKey).eq("fileName", fileName),
-    ).order("desc").first();
-  return attachment && isPublicFile(attachment) ? attachment : null;
+    ).order("desc").take(100);
+  return matches.find((file) => file.status === "uploaded" && isPublicFile(file)) ?? null;
 }
 
 async function folderPathsForOwner(ctx: QueryCtx, ownerKey: string | null) {
@@ -401,12 +402,12 @@ export const deleteAttachment = mutation({
       return false;
     }
 
+    // Trash: the bytes stay until the file is purged, so it can be restored.
     await ctx.db.patch(attachment._id, {
-      status: "deleted",
+      status: "pendingDelete",
       deletedAt: Date.now(),
       updatedAt: Date.now(),
     });
-    if (attachment.storageId) await ctx.storage.delete(attachment.storageId);
     return true;
   },
 });
@@ -489,7 +490,11 @@ export const paginateFiles = query({
         ...args.paginationOpts,
         numItems: pageSize(args.paginationOpts.numItems),
       });
-    return { ...result, page: result.page.filter(isActive) };
+    const page = await Promise.all(result.page.filter(isActive).map(async (file) => ({
+      ...file,
+      views: (await ctx.db.query("fileViews").withIndex("by_attachmentId", (q) => q.eq("attachmentId", file._id)).unique())?.count ?? 0,
+    })));
+    return { ...result, page };
   },
 });
 
@@ -554,15 +559,10 @@ export const deleteFileFolderTree = mutation({
     }
 
     for (const folderId of descendants) {
-      const [uploaded, pending] = await Promise.all([
-        ctx.db.query("attachments").withIndex("by_ownerKey_and_folderId_and_status", (q) =>
-          q.eq("ownerKey", args.ownerKey).eq("folderId", folderId).eq("status", "uploaded"),
-        ).first(),
-        ctx.db.query("attachments").withIndex("by_ownerKey_and_folderId_and_status", (q) =>
-          q.eq("ownerKey", args.ownerKey).eq("folderId", folderId).eq("status", "pendingDelete"),
-        ).first(),
-      ]);
-      if (uploaded || pending) throw new Error("Folder still contains files; retry deletion.");
+      const uploaded = await ctx.db.query("attachments").withIndex("by_ownerKey_and_folderId_and_status", (q) =>
+        q.eq("ownerKey", args.ownerKey).eq("folderId", folderId).eq("status", "uploaded"),
+      ).first();
+      if (uploaded) throw new Error("Folder still contains files; retry deletion.");
     }
 
     const toDelete = folders.filter((folder) => descendants.has(folder._id));
@@ -802,7 +802,7 @@ export const getPublicAttachment = query({
       folderPathsForOwner(ctx, args.ownerKey),
     ]);
     return matches.find((file) => {
-      if (!isPublicFile(file)) return false;
+      if (file.status !== "uploaded" || !isPublicFile(file)) return false;
       const currentPath = file.folderId ? folderPaths.get(file.folderId) ?? [] : [];
       return currentPath.length === args.folderPath!.length && currentPath.every((part, index) => part === args.folderPath![index]);
     }) ?? null;
@@ -823,9 +823,9 @@ export const updateVisibility = mutation({
     if (args.visibility === "private") {
       if (!attachment.r2Key) throw new Error("Migrate attachment to R2 before making it private.");
       if (attachment.storageId) await ctx.storage.delete(attachment.storageId);
-      await ctx.db.patch(attachment._id, { visibility: "private", storageId: undefined });
+      await ctx.db.patch(attachment._id, { visibility: "private", storageId: undefined, expiresAt: undefined });
     } else {
-      await ctx.db.patch(attachment._id, { visibility: "public" });
+      await ctx.db.patch(attachment._id, { visibility: "public", expiresAt: undefined });
     }
     return true;
   },

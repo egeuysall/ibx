@@ -115,6 +115,11 @@ export default defineSchema({
   })
     .index("by_ownerKey_and_opId", ["ownerKey", "opId"])
     .index("by_ownerKey_and_createdAt", ["ownerKey", "createdAt"]),
+  fileViews: defineTable({
+    attachmentId: v.id("attachments"),
+    count: v.number(),
+  }).index("by_attachmentId", ["attachmentId"]),
+
   attachments: defineTable({
     ownerKey: v.optional(v.union(v.string(), v.null())),
     parentKind: v.union(v.literal("thought"), v.literal("todo"), v.literal("file")),
@@ -136,6 +141,7 @@ export default defineSchema({
     createdAt: v.number(),
     updatedAt: v.number(),
     deletedAt: v.optional(v.union(v.number(), v.null())),
+    expiresAt: v.optional(v.number()),
   })
     .index("by_parentKind_and_parentId", ["parentKind", "parentId"])
     .index("by_parentKind_and_parentId_and_createdAt", [
@@ -173,6 +179,7 @@ export default defineSchema({
     slug: v.optional(v.string()),
     parentFolderId: v.optional(v.union(v.id("fileFolders"), v.null())),
     createdAt: v.number(),
+    shared: v.optional(v.boolean()),
   }).index("by_ownerKey_and_name", ["ownerKey", "name"]),
   publications: defineTable({
     ownerKey: v.optional(v.union(v.string(), v.null())),

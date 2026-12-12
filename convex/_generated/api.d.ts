@@ -12,6 +12,7 @@ import type * as apiKeys from "../apiKeys.js";
 import type * as attachments from "../attachments.js";
 import type * as briConnections from "../briConnections.js";
 import type * as cliAuth from "../cliAuth.js";
+import type * as files from "../files.js";
 import type * as functions from "../functions.js";
 import type * as publications from "../publications.js";
 import type * as reminders from "../reminders.js";
@@ -32,6 +33,7 @@ declare const fullApi: ApiFromModules<{
   attachments: typeof attachments;
   briConnections: typeof briConnections;
   cliAuth: typeof cliAuth;
+  files: typeof files;
   functions: typeof functions;
   publications: typeof publications;
   reminders: typeof reminders;

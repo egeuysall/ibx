@@ -1008,6 +1008,7 @@ export function AppShell({
   const [isLoadingTodos, setIsLoadingTodos] = useState(false);
   const [isAddingTodo, setIsAddingTodo] = useState(false);
   const [pendingTodoId, setPendingTodoId] = useState<string | null>(null);
+  const [fileDropTodoId, setFileDropTodoId] = useState<string | null>(null);
   const [justCompletedZenTodoId, setJustCompletedZenTodoId] = useState<
     string | null
   >(null);
@@ -3028,6 +3029,23 @@ export function AppShell({
     addOutput("unknown command. type help.");
   };
 
+  const attachDroppedFiles = async (todo: TodoItem, files: File[]) => {
+    if (files.length === 0) return;
+    if (!navigator.onLine || todo.id.startsWith("local-")) {
+      toast.error("Reconnect before attaching files.");
+      return;
+    }
+    const pending = toast.loading(`attaching to ${todo.title}…`);
+    const results = await Promise.allSettled(
+      files.map((file) => apiClient.uploadAttachmentFile({ parentKind: "todo", parentId: todo.id, file })),
+    );
+    toast.dismiss(pending);
+    const failed = results.filter((result) => result.status === "rejected");
+    if (failed.length > 0) toastApiError((failed[0] as PromiseRejectedResult).reason);
+    if (failed.length < files.length) toast.success(`attached ${files.length - failed.length} to ${todo.title}`);
+    await loadTodoAttachments(todo.id);
+  };
+
   const uploadTerminalAttachment = async (file: File) => {
     const target = terminalAttachmentTarget.current;
     terminalAttachmentTarget.current = null;
@@ -3470,6 +3488,22 @@ export function AppShell({
                         <article
                           key={todo.id}
                           data-todo-article-id={todo.id}
+                          onDragOver={(event) => {
+                            if (!event.dataTransfer.types.includes("Files")) return;
+                            event.preventDefault();
+                            event.dataTransfer.dropEffect = "copy";
+                            setFileDropTodoId(todo.id);
+                          }}
+                          onDragLeave={(event) => {
+                            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFileDropTodoId(null);
+                          }}
+                          onDrop={(event) => {
+                            if (!event.dataTransfer.types.includes("Files")) return;
+                            event.preventDefault();
+                            event.stopPropagation();
+                            setFileDropTodoId(null);
+                            void attachDroppedFiles(todo, Array.from(event.dataTransfer.files));
+                          }}
                           draggable={
                             filter !== "archive" &&
                             pendingTodoId !== todo.id &&
@@ -3480,6 +3514,7 @@ export function AppShell({
                             index === 0 && "border-t",
                             zenModeEnabled &&
                               "transition-colors [contain-intrinsic-size:0_64px]",
+                            fileDropTodoId === todo.id && "bg-accent outline-1 -outline-offset-4 outline-dashed outline-foreground",
                             isZenLeadTask &&
                               "bg-neutral-50/40 dark:bg-neutral-950/50",
                             todo.status === "done" &&

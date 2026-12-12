@@ -446,6 +446,8 @@ export const apiClient = {
     parentKind: AttachmentParentKind | "file";
     parentId: string;
     folderId?: string;
+    /** Upload new contents for this file instead of creating one. */
+    replaceId?: string;
     file: File;
     visibility?: "public" | "private";
     onProgress?: (fraction: number) => void;
@@ -454,7 +456,7 @@ export const apiClient = {
   }) {
     const contentType = input.file.type || "application/octet-stream";
     const metadata = { parentKind: input.parentKind, parentId: input.parentId, ...(input.folderId ? { folderId: input.folderId } : {}),
-      fileName: input.file.name, contentType, size: input.file.size, ...(input.visibility ? { visibility: input.visibility } : {}) };
+      fileName: input.file.name, contentType, size: input.file.size, ...(input.visibility ? { visibility: input.visibility } : {}), ...(input.replaceId ? { replaceId: input.replaceId } : {}) };
     const { uploadUrl, limits, method, headers, uploadToken } = await requestJson<{
       uploadUrl: string; limits: { maxBytes: number; allowedContentTypes: string[] };
       method: "PUT"; headers: Record<string, string>; uploadToken: string;

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getRouteAuth, getRouteAuthOwnerKey, getRouteAuthUsername, unauthorizedJson, validateApiKeyPermission, validateCsrfForSessionAuth } from "@/lib/auth-server";
+import { defaultAttachmentDirectory } from "@/lib/attachment-policy";
 import { api, convex } from "@/lib/convex-server";
 import { uploadMetadataSchema } from "@/lib/file-upload-token";
 import { confirmR2Upload, r2Configured } from "@/lib/r2-storage";
@@ -51,7 +52,14 @@ export async function POST(request: NextRequest) {
       const { r2Key, parentKind, parentId, fileName, contentType, size } = ticket;
       folderId = ticket.folderId;
       visibility = ticket.visibility ?? "private";
-      created = await convex.mutation(api.attachments.createR2Attachment, { ownerKey, r2Key, parentKind, parentId, ...(folderId ? { folderId: folderId as never } : {}), fileName, contentType, size, visibility });
+      if (ticket.replaceId) {
+        created = await convex.mutation(api.files.replaceContent, { ownerKey, attachmentId: ticket.replaceId as never, r2Key, contentType, size });
+        const replaced = await convex.query(api.attachments.getAttachmentDetails, { ownerKey, attachmentId: created.id as never });
+        visibility = replaced?.visibility ?? "private";
+        folderId = replaced?.folderId ?? undefined;
+      } else {
+        created = await convex.mutation(api.attachments.createR2Attachment, { ownerKey, r2Key, parentKind, parentId, ...(folderId ? { folderId: folderId as never } : {}), fileName, contentType, size, visibility });
+      }
     } catch {
       return NextResponse.json({ error: "Upload ticket expired, invalid, or uploaded bytes do not match." }, { status: 400 });
     }
@@ -76,7 +84,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid attachment metadata." }, { status: 400 });
     }
     try {
-      const { folderId: requestedFolderId, directory, ...uploadMetadata } = metadata.data;
+      const { folderId: requestedFolderId, directory: requestedDirectory, ...uploadMetadata } = metadata.data;
+      const directory = defaultAttachmentDirectory({ ...uploadMetadata, directory: requestedDirectory, folderId: requestedFolderId });
       let folderId = requestedFolderId;
       if (directory) {
         const path = directory.trim().replace(/^\/+|\/+$/g, "").split("/");

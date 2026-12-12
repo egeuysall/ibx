@@ -22,11 +22,12 @@ export async function GET(request: NextRequest) {
       name: folder.name,
       slug: folder.slug || folderSlug(folder.name),
       parentFolderId: folder.parentFolderId ?? null,
+      shared: folder.shared ?? false,
     }));
     const folderPaths = buildFolderPaths(folderEntries);
     return NextResponse.json({
-      files: result.page.map((file) => serializeFile(file, request.nextUrl.origin, username,
-        file.folderId ? folderPaths.get(file.folderId) ?? [] : [])),
+      files: result.page.map((file) => ({ ...serializeFile(file, request.nextUrl.origin, username,
+        file.folderId ? folderPaths.get(file.folderId) ?? [] : []), views: file.views })),
       folders: folderEntries.map((folder) => ({ ...folder, path: folderPaths.get(folder.id) ?? [] })),
       cursor: result.isDone ? null : result.continueCursor, isDone: result.isDone, username,
     }, { headers: { "Cache-Control": "private, no-store" } });
