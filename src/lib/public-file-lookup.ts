@@ -1,12 +1,18 @@
 import { clerkClient } from "@clerk/nextjs/server";
 import { api, convex } from "@/lib/convex-server";
 
-// Library folders that moved under www/. Old links keep serving the same files.
-const MOVED_FOLDERS: Record<string, string[]> = { content: ["www", "content"], photo: ["www", "photos", "og"], "photo-1080": ["www", "photos", "1080"] };
+// Folders whose files moved deeper. Old links keep serving the same files.
+const MOVED_FOLDERS: Record<string, string[][]> = {
+  content: [["www", "content"]],
+  photo: [["www", "photos", "og"]],
+  "photo-1080": [["www", "photos", "1080"]],
+};
+const SCHOOL_SUBFOLDERS = ["physics", "ap-lang", "sat"];
 
-export function movedFolderPath(username: string, folderPath: string[]) {
-  const target = username === "egeuysall" ? MOVED_FOLDERS[folderPath[0] ?? ""] : undefined;
-  return target ? [...target, ...folderPath.slice(1)] : null;
+export function movedFolderPaths(username: string, folderPath: string[]) {
+  if (username !== "egeuysall") return [];
+  if (folderPath.length === 1 && folderPath[0] === "school") return SCHOOL_SUBFOLDERS.map((name) => ["school", name]);
+  return (MOVED_FOLDERS[folderPath[0] ?? ""] ?? []).map((target) => [...target, ...folderPath.slice(1)]);
 }
 
 export async function findPublicFile(username: string, filePath: string[]) {
@@ -19,9 +25,12 @@ export async function findPublicFile(username: string, filePath: string[]) {
   const owner = users.find((user) => user.username === username);
   if (!owner) return null;
   const lookup = (path: string[]) => convex.query(api.attachments.getPublicAttachment, { ownerKey: `clerk:${owner.id}`, fileName, folderPath: path });
-  const found = await lookup(folderPath);
-  const moved = found ? null : movedFolderPath(username, folderPath);
-  return moved ? lookup(moved) : found;
+  let found = await lookup(folderPath);
+  for (const path of movedFolderPaths(username, folderPath)) {
+    if (found) break;
+    found = await lookup(path);
+  }
+  return found;
 }
 
 const CRAWLERS = /facebookexternalhit|twitterbot|slackbot|slack-imgproxy|discordbot|linkedinbot|whatsapp|telegrambot|applebot|skypeuripreview|googlebot|bingbot|redditbot|pinterest|embedly|iframely|mastodon|bluesky|cardyb/i;
