@@ -34,6 +34,7 @@
     "@floating-ui/react": "^0.27.19",
     "@hugeicons/core-free-icons": "^4.2.1",
     "@hugeicons/react": "^1.1.9",
+    "@hyzyla/pdfium": "^3.0.1",
     "@ibm/plex-math": "^1.1.0",
     "@inkjs/ui": "^2.0.0",
     "@opennextjs/cloudflare": "^1.20.16",
