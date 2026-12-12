@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { apiClient } from "@/lib/apiClient";
 import { ATTACHMENT_CONTENT_TYPES } from "@/lib/attachment-policy";
 import { buildAttachmentViewUrl } from "@/lib/attachment-url";
-import { nextSort, sortFiles, sortFolders, type FileSort, type FileSortKey } from "@/lib/file-sort";
+import { loadSort, nextSort, saveSort, sortFiles, sortFolders, type FileSort, type FileSortKey } from "@/lib/file-sort";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -48,7 +48,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export function FilesLibrary({ terminalStorageKey }: { terminalStorageKey: string }) {
   const [page, setPage] = useState<FilesPage | null>(null);
   const [search, setSearch] = useState("");
-  const [sort, setSort] = useState<FileSort>(null);
+  const [sort, setSort] = useState<FileSort>(loadSort);
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
   const [newFolder, setNewFolder] = useState("");
   const [dropTargetId, setDropTargetId] = useState<string | null>(null);
@@ -357,7 +357,7 @@ export function FilesLibrary({ terminalStorageKey }: { terminalStorageKey: strin
             <TableHeader><TableRow>
               {sortableColumns.map(({ key, width }) => <TableHead key={key} className={`${width} text-xs font-normal text-muted-foreground`}
                 aria-sort={sort?.key === key ? (sort.direction === "asc" ? "ascending" : "descending") : "none"}>
-                <button type="button" className={`flex w-full items-center gap-1 text-left hover:text-foreground ${sort?.key === key ? "text-foreground" : ""}`} onClick={() => setSort((current) => nextSort(current, key))}>
+                <button type="button" className={`flex w-full items-center gap-1 text-left hover:text-foreground ${sort?.key === key ? "text-foreground" : ""}`} onClick={() => { const next = nextSort(sort, key); setSort(next); saveSort(next); }}>
                   {key}<span aria-hidden="true" className="w-3 font-mono">{sort?.key === key ? (sort.direction === "asc" ? "↑" : "↓") : ""}</span>
                 </button>
               </TableHead>)}

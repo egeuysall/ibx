@@ -29,3 +29,27 @@ export function sortFolders<T extends { name: string }>(folders: T[], sort: File
   const sign = sort.direction === "asc" ? 1 : -1;
   return [...folders].sort((a, b) => sign * byName(a.name, b.name));
 }
+
+const SORT_STORAGE_KEY = "ibx.files.sort";
+
+export function parseSort(raw: string | null): FileSort {
+  const [key, direction] = (raw ?? "").split(":");
+  if (!["name", "type", "modified", "public"].includes(key!) || (direction !== "asc" && direction !== "desc")) return null;
+  return { key: key as FileSortKey, direction };
+}
+
+/** Storage can be missing or blocked, so sorting still works without it. */
+export function loadSort(): FileSort {
+  try {
+    return parseSort(window.localStorage.getItem(SORT_STORAGE_KEY));
+  } catch {
+    return null;
+  }
+}
+
+export function saveSort(sort: FileSort) {
+  try {
+    if (sort) window.localStorage.setItem(SORT_STORAGE_KEY, `${sort.key}:${sort.direction}`);
+    else window.localStorage.removeItem(SORT_STORAGE_KEY);
+  } catch {}
+}

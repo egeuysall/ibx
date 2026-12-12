@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { nextSort, sortFiles, sortFolders } from "./file-sort";
+import { nextSort, parseSort, sortFiles, sortFolders } from "./file-sort";
 
 const files = [
   { fileName: "img-10.jpg", createdAt: 3, visibility: "private" },
@@ -28,6 +28,13 @@ describe("file sorting", () => {
 
   test("breaks ties by name", () => {
     expect(names(sortFiles(files, { key: "public", direction: "desc" }, typeOf))).toEqual(["a.pdf", "img-2.jpg", "img-10.jpg"]);
+  });
+
+  test("restores a saved sort and ignores junk", () => {
+    expect(parseSort("modified:desc")).toEqual({ key: "modified", direction: "desc" });
+    expect(parseSort(null)).toBeNull();
+    expect(parseSort("size:asc")).toBeNull();
+    expect(parseSort("name:sideways")).toBeNull();
   });
 
   test("folders only reorder by name", () => {
