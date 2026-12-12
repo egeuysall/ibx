@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { apiClient } from "@/lib/apiClient";
 import { ATTACHMENT_CONTENT_TYPES } from "@/lib/attachment-policy";
 import { buildAttachmentViewUrl } from "@/lib/attachment-url";
+import { nextSort, sortFiles, sortFolders, type FileSort, type FileSortKey } from "@/lib/file-sort";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -27,6 +28,10 @@ type UploadItem = { id: number; name: string; progress: number; status: "uploadi
 // Browsers open at most six HTTP/1.1 connections to the storage host.
 const UPLOAD_CONCURRENCY = 6;
 
+const sortableColumns: { key: FileSortKey; width: string }[] = [
+  { key: "name", width: "w-[35%]" }, { key: "type", width: "w-[8%]" }, { key: "modified", width: "w-[12%]" }, { key: "public", width: "w-[13%]" },
+];
+
 type PendingDelete = { type: "file"; file: FileRecord } | { type: "folder"; folder: FolderRecord };
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -43,6 +48,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export function FilesLibrary({ terminalStorageKey }: { terminalStorageKey: string }) {
   const [page, setPage] = useState<FilesPage | null>(null);
   const [search, setSearch] = useState("");
+  const [sort, setSort] = useState<FileSort>(null);
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
   const [newFolder, setNewFolder] = useState("");
   const [dropTargetId, setDropTargetId] = useState<string | null>(null);
@@ -265,9 +271,9 @@ export function FilesLibrary({ terminalStorageKey }: { terminalStorageKey: strin
   }
 
   const query = search.trim().toLowerCase();
-  const visibleFolders = query ? [] : page?.folders.filter((folder) => folder.parentFolderId === currentFolderId) ?? [];
-  const visibleFiles = page?.files.filter((file) => (query || (file.folderId ?? null) === currentFolderId) &&
-    `${file.fileName} ${fileTypeLabel(file.contentType)} ${file.contentType}`.toLowerCase().includes(query)) ?? [];
+  const visibleFolders = sortFolders(query ? [] : page?.folders.filter((folder) => folder.parentFolderId === currentFolderId) ?? [], sort);
+  const visibleFiles = sortFiles(page?.files.filter((file) => (query || (file.folderId ?? null) === currentFolderId) &&
+    `${file.fileName} ${fileTypeLabel(file.contentType)} ${file.contentType}`.toLowerCase().includes(query)) ?? [], sort, (file) => fileTypeLabel(file.contentType));
   const folderById = new Map((page?.folders ?? []).map((folder) => [folder.id, folder]));
   const breadcrumbs: FilesPage["folders"] = [];
   for (let id = currentFolderId; id;) {
@@ -349,10 +355,12 @@ export function FilesLibrary({ terminalStorageKey }: { terminalStorageKey: strin
           : <div className="-mx-4 min-w-0 w-[calc(100%+2rem)] md:-mx-6 md:w-[calc(100%+3rem)] overflow-x-auto">
             <Table aria-label="Files" aria-busy={busy} className="min-w-[1100px] table-fixed border-y border-border">
             <TableHeader><TableRow>
-              <TableHead className="w-[35%] text-xs font-normal text-muted-foreground">name</TableHead>
-              <TableHead className="w-[8%] text-xs font-normal text-muted-foreground">type</TableHead>
-              <TableHead className="w-[12%] text-xs font-normal text-muted-foreground">modified</TableHead>
-              <TableHead className="w-[13%] text-xs font-normal text-muted-foreground">public</TableHead>
+              {sortableColumns.map(({ key, width }) => <TableHead key={key} className={`${width} text-xs font-normal text-muted-foreground`}
+                aria-sort={sort?.key === key ? (sort.direction === "asc" ? "ascending" : "descending") : "none"}>
+                <button type="button" className={`flex w-full items-center gap-1 text-left hover:text-foreground ${sort?.key === key ? "text-foreground" : ""}`} onClick={() => setSort((current) => nextSort(current, key))}>
+                  {key}<span aria-hidden="true" className="w-3 font-mono">{sort?.key === key ? (sort.direction === "asc" ? "↑" : "↓") : ""}</span>
+                </button>
+              </TableHead>)}
               <TableHead className="w-[32%] text-xs font-normal text-muted-foreground">actions</TableHead>
             </TableRow></TableHeader>
             <TableBody>
