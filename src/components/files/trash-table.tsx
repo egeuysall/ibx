@@ -14,7 +14,7 @@ export function TrashTable({ files, selected, busy, onToggle, onToggleAll, onRes
 }) {
   const head = "text-xs font-normal text-muted-foreground";
   return (
-    <Table aria-label="Trash" aria-busy={busy} className="min-w-[640px] table-fixed border-y border-border">
+    <Table aria-label="Trash" aria-busy={busy} className="min-w-[640px] table-fixed border-b border-border">
       <TableHeader><TableRow>
         <TableHead className="w-12 pl-4 md:pl-6"><Checkbox aria-label="Select all on this page" checked={files.length > 0 && files.every((file) => selected.has(file.id))} onCheckedChange={() => onToggleAll(files.map((file) => file.id))} /></TableHead>
         <TableHead className={`w-[45%] ${head}`}>name</TableHead>

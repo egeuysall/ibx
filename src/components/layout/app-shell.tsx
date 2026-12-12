@@ -3356,7 +3356,6 @@ export function AppShell({
               />
               <Button
                 size="sm"
-                variant="outline"
                 onClick={() => void handleAddTodo()}
                 disabled={isAddingTodo}
               >

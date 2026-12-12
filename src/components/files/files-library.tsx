@@ -496,7 +496,24 @@ export function FilesLibrary({ terminalStorageKey }: { terminalStorageKey: strin
             {FILTERS.map((item) => <ToggleGroupItem key={item} value={item}>{item}</ToggleGroupItem>)}
           </ToggleGroup>
         </div>
-        <div role="toolbar" aria-label="Selected items" className="flex flex-wrap items-center gap-2 border-y border-border py-2">
+        {uploads.length > 0 && <ul aria-label="Uploads" className="flex flex-col gap-2 text-xs">
+          {uploads.map((item) => <li key={item.id} className="flex flex-col gap-1">
+            <div className="flex items-center justify-between gap-3">
+              <span className="min-w-0 truncate">{item.name}</span>
+              <span className={item.status === "error" ? "shrink-0 text-destructive" : "shrink-0 text-muted-foreground"}>
+                {item.status === "error" ? item.error : item.status === "done" ? "public" : `${Math.round(item.progress * 100)}%`}
+              </span>
+            </div>
+            <div role="progressbar" aria-label={`Uploading ${item.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(item.progress * 100)} className="h-1 w-full bg-border">
+              <div className={item.status === "error" ? "h-full bg-destructive" : "h-full bg-foreground transition-[width]"} style={{ width: `${item.status === "error" ? 100 : item.progress * 100}%` }} />
+            </div>
+          </li>)}
+        </ul>}
+        {error && <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive">
+          <p>{error}</p><Button variant="outline" size="sm" disabled={busy} onClick={() => void run(refresh)}>retry</Button>
+        </div>}
+        <div className="-mx-4 flex min-w-0 flex-col border-t border-border md:-mx-6">
+        <div role="toolbar" aria-label="Selected items" className="flex flex-wrap items-center gap-2 px-4 py-2 md:px-6">
           <span className="mr-auto text-xs text-muted-foreground">{selectedCount} selected</span>
           {inTrash ? <>
             <Button variant="outline" size="sm" disabled={busy || selectedCount === 0} onClick={() => bulk(async () => { await each([...selected], (id) => patchItem(id, { restore: true })); await loadTrash(); }, "Restored.")}>restore</Button>
@@ -516,30 +533,14 @@ export function FilesLibrary({ terminalStorageKey }: { terminalStorageKey: strin
           </>}
           <Button variant="ghost" size="sm" disabled={selectedCount === 0} onClick={() => setSelected(new Set())}>clear</Button>
         </div>
-        {uploads.length > 0 && <ul aria-label="Uploads" className="flex flex-col gap-2 text-xs">
-          {uploads.map((item) => <li key={item.id} className="flex flex-col gap-1">
-            <div className="flex items-center justify-between gap-3">
-              <span className="min-w-0 truncate">{item.name}</span>
-              <span className={item.status === "error" ? "shrink-0 text-destructive" : "shrink-0 text-muted-foreground"}>
-                {item.status === "error" ? item.error : item.status === "done" ? "public" : `${Math.round(item.progress * 100)}%`}
-              </span>
-            </div>
-            <div role="progressbar" aria-label={`Uploading ${item.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(item.progress * 100)} className="h-1 w-full bg-border">
-              <div className={item.status === "error" ? "h-full bg-destructive" : "h-full bg-foreground transition-[width]"} style={{ width: `${item.status === "error" ? 100 : item.progress * 100}%` }} />
-            </div>
-          </li>)}
-        </ul>}
-        {error && <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive">
-          <p>{error}</p><Button variant="outline" size="sm" disabled={busy} onClick={() => void run(refresh)}>retry</Button>
-        </div>}
-        {loadingRows ? <div className="flex flex-col gap-3" aria-hidden><Skeleton className="h-20 w-full" /><Skeleton className="h-20 w-full" /></div>
+        {loadingRows ? <div className="flex flex-col gap-3 px-4 md:px-6" aria-hidden><Skeleton className="h-20 w-full" /><Skeleton className="h-20 w-full" /></div>
           : total === 0 ? <Empty><EmptyHeader><EmptyTitle>{error ? "Files unavailable" : query ? "No matching loaded files" : inTrash ? "Trash is empty" : filter !== "all" ? `No ${filter} files here` : "No files yet"}</EmptyTitle>
             <EmptyDescription>{query ? "Try another search." : inTrash ? "Deleted files stay here for 30 days." : "Upload, drop or paste a file. Todo and thought attachments appear here too."}</EmptyDescription></EmptyHeader></Empty>
-          : <div className="-mx-4 min-w-0 w-[calc(100%+2rem)] md:-mx-6 md:w-[calc(100%+3rem)] overflow-x-auto">
+          : <div className="min-w-0 overflow-x-auto">
             {inTrash ? <TrashTable files={visibleTrash} selected={selected} busy={busy} onToggle={toggle} onToggleAll={toggleAll}
               onRestore={(ids) => bulk(async () => { await each(ids, (id) => patchItem(id, { restore: true })); await loadTrash(); }, "Restored.")}
               onPurge={(ids) => setPendingDelete({ files: ids, folders: [], label: trash?.find((file) => file.id === ids[0])?.fileName ?? "file", forever: true })} />
-            : <Table aria-label="Files" aria-busy={busy} className="min-w-[1180px] table-fixed border-y border-border">
+            : <Table aria-label="Files" aria-busy={busy} className="min-w-[1180px] table-fixed border-b border-border">
             <TableHeader><TableRow>
               <TableHead className="w-12 pl-4 md:pl-6"><Checkbox aria-label="Select all on this page" checked={pageIds.length > 0 && pageIds.every((id) => selected.has(id))} onCheckedChange={() => toggleAll(pageIds)} /></TableHead>
               {sortableColumns.map(({ key, width }) => <TableHead key={key} className={`${width} text-xs font-normal text-muted-foreground`}
@@ -608,6 +609,7 @@ export function FilesLibrary({ terminalStorageKey }: { terminalStorageKey: strin
             </TableBody>
             </Table>}
           </div>}
+        </div>
         {!loadingRows && total > 0 && <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
           <p role="status" className="tabular-nums">{total} row{total === 1 ? "" : "s"}{selectedCount > 0 ? `, ${selectedCount} selected` : ""}{busy ? " · working…" : ""}</p>
           <div className="flex items-center gap-2">
