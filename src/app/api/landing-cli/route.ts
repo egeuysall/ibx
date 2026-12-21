@@ -1,6 +1,5 @@
 import { execFile } from "node:child_process";
 import { mkdir, rm, stat } from "node:fs/promises";
-import { randomBytes } from "node:crypto";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { promisify } from "node:util";
@@ -93,7 +92,11 @@ export async function POST(request: Request) {
   if (cliArgs.length === 0) cliArgs.push("--help");
 
   const requestedSession = request.headers.get("x-ibx-demo-session");
-  const sessionId = requestedSession && LANDING_SESSION_PATTERN.test(requestedSession) ? requestedSession : randomBytes(24).toString("base64url");
+  // No random fallback: the client never learns it, so it only created a demo account and a runner session per request.
+  if (!requestedSession || !LANDING_SESSION_PATTERN.test(requestedSession)) {
+    return Response.json({ error: "Missing demo session." }, { status: 400 });
+  }
+  const sessionId = requestedSession;
   if (busySessions.has(sessionId)) return Response.json({ error: "This terminal is already running a command." }, { status: 429 });
 
   if (running >= MAX_CONCURRENT_DEMOS) {
