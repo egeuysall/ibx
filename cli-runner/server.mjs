@@ -9,6 +9,9 @@ const SESSION_PATTERN = /^[A-Za-z0-9_-]{32}$/;
 const SESSION_MAX_AGE_MS = 60 * 60 * 8 * 1000;
 const MAX_OUTPUT = 24_000;
 const TIMEOUT_MS = 7_000;
+// The container is small (256 MiB). Two node children at once is the most it holds safely.
+const MAX_ACTIVE = 2;
+let active = 0;
 
 function runProcess(args, cwd, env, stdin) {
   return new Promise((resolve, reject) => {
@@ -75,10 +78,17 @@ createServer(async (request, response) => {
   const chunks = [];
   let size = 0;
   for await (const chunk of request) { size += chunk.length; if (size > 200_000) { response.writeHead(413).end(); return; } chunks.push(chunk); }
+  if (active >= MAX_ACTIVE) {
+    response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ output: "The public demo is busy. Try again in a moment.", code: 1 }));
+    return;
+  }
+  active += 1;
   try {
     const result = await handle(JSON.parse(Buffer.concat(chunks).toString("utf8")));
     response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(result));
   } catch (error) {
     response.writeHead(400, { "Content-Type": "application/json" }).end(JSON.stringify({ error: error instanceof Error ? error.message : "failed" }));
+  } finally {
+    active -= 1;
   }
 }).listen(8080);
