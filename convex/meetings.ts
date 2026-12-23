@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
-import type { Doc } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { AI_CALLS_PER_MEETING, bookingSlots, CHAT_FILES_PER_MEETING, DEFAULT_BOOKING, MAX_BOOKING_DAYS, EARLY_JOIN_MS, MAX_PEERS, MEETING_MS, MEETINGS_PER_DAY, meetingDay, meetingState, PEER_STALE_MS } from "../src/lib/meet";
 import { occurrences } from "../src/lib/calendar";
 import { requireServerToken } from "./serverAuth";
@@ -167,8 +167,6 @@ export const cleanup = internalMutation({
     const peers = await ctx.db.query("meetingPeers").withIndex("by_meetingId", (q) => q.eq("meetingId", args.meetingId)).take(100);
     const signals = await ctx.db.query("meetingSignals").withIndex("by_meetingId_and_to", (q) => q.eq("meetingId", args.meetingId)).take(500);
     for (const row of [...peers, ...signals]) await ctx.db.delete(row._id);
-    // Unclaimed transcripts do not linger.
-    await ctx.scheduler.runAfter(14 * 86_400_000, internal.meetings.forget, { meetingId: args.meetingId });
   },
 });
 
@@ -228,6 +226,31 @@ export const spend = mutation({
   },
 });
 
+const MAX_CHAT_ROWS = 500;
+
+async function addMessage(ctx: MutationCtx, meetingId: Id<"meetings">, name: string, text: string, fileId?: Id<"attachments">) {
+  const rows = await ctx.db.query("meetingChat").withIndex("by_meetingId", (q) => q.eq("meetingId", meetingId)).take(MAX_CHAT_ROWS);
+  if (rows.length < MAX_CHAT_ROWS) await ctx.db.insert("meetingChat", { meetingId, name, text, ...(fileId ? { fileId } : {}) });
+}
+
+async function addTranscript(ctx: MutationCtx, meetingId: Id<"meetings">, name: string, text: string) {
+  const lines = await ctx.db.query("meetingTranscript").withIndex("by_meetingId", (q) => q.eq("meetingId", meetingId)).take(400);
+  if (lines.length < 400) await ctx.db.insert("meetingTranscript", { meetingId, name, text });
+}
+
+export const chat = mutation({
+  args: { ...member, text: v.string() },
+  handler: async (ctx, args) => {
+    requireServerToken(args.serverToken);
+    const found = await participant(ctx, args);
+    const text = args.text.trim().slice(0, 500);
+    if (!found || !text) return;
+    await addMessage(ctx, found.meeting._id, found.me.name, text);
+    // Typed words count towards the summary too, while it is on.
+    if (!found.meeting.notesOff) await addTranscript(ctx, found.meeting._id, found.me.name, `(chat) ${text}`);
+  },
+});
+
 export const addFile = mutation({
   args: { ...member, fileId: v.id("attachments") },
   handler: async (ctx, args) => {
@@ -235,6 +258,7 @@ export const addFile = mutation({
     const found = await participant(ctx, args);
     if (!found) throw new ConvexError("You are not in this meeting.");
     await ctx.db.patch(found.meeting._id, { fileIds: [...(found.meeting.fileIds ?? []), args.fileId] });
+    await addMessage(ctx, found.meeting._id, found.me.name, "", args.fileId);
   },
 });
 
@@ -245,8 +269,7 @@ export const addLine = mutation({
     const found = await participant(ctx, args);
     const text = args.text.trim().slice(0, 2_000);
     if (!found || !text || found.meeting.notesOff) return;
-    const lines = await ctx.db.query("meetingTranscript").withIndex("by_meetingId", (q) => q.eq("meetingId", found.meeting._id)).take(400);
-    if (lines.length < 400) await ctx.db.insert("meetingTranscript", { meetingId: found.meeting._id, name: found.me.name, text });
+    await addTranscript(ctx, found.meeting._id, found.me.name, text);
   },
 });
 
@@ -268,8 +291,6 @@ export const saveNotes = mutation({
     const meeting = await owned(ctx, args.ownerKey, args.code);
     if (!meeting) return;
     await ctx.db.patch(meeting._id, { notes: args.notes.slice(0, 8_000) });
-    const lines = await ctx.db.query("meetingTranscript").withIndex("by_meetingId", (q) => q.eq("meetingId", meeting._id)).take(400);
-    for (const line of lines) await ctx.db.delete(line._id);
   },
 });
 
@@ -352,10 +373,41 @@ export const book = mutation({
   },
 });
 
-export const forget = internalMutation({
-  args: { meetingId: v.id("meetings") },
+export const addRecording = mutation({
+  args: { ...owner, code: v.string(), fileId: v.id("attachments") },
   handler: async (ctx, args) => {
-    const lines = await ctx.db.query("meetingTranscript").withIndex("by_meetingId", (q) => q.eq("meetingId", args.meetingId)).take(400);
-    for (const line of lines) await ctx.db.delete(line._id);
+    requireServerToken(args.serverToken);
+    const meeting = await owned(ctx, args.ownerKey, args.code);
+    const file = await ctx.db.get(args.fileId);
+    if (!meeting || file?.ownerKey !== args.ownerKey || !file.contentType.startsWith("video/")) return false;
+    const ids = meeting.recordingIds ?? [];
+    if (!ids.includes(file._id) && ids.length < 20) await ctx.db.patch(meeting._id, { recordingIds: [...ids, file._id] });
+    return true;
+  },
+});
+
+/** Everything kept about one meeting, for its owner. */
+export const history = query({
+  args: { ...owner, code: v.string() },
+  handler: async (ctx, args) => {
+    requireServerToken(args.serverToken);
+    const meeting = await owned(ctx, args.ownerKey, args.code);
+    if (!meeting) return null;
+    // A file the owner has since deleted is left out.
+    const stored = async (id: Id<"attachments">) => {
+      const file = await ctx.db.get(id);
+      return file?.status === "uploaded" && file.ownerKey === args.ownerKey ? { id: file._id, type: file.contentType } : null;
+    };
+    const [lines, messages, recordings] = await Promise.all([
+      ctx.db.query("meetingTranscript").withIndex("by_meetingId", (q) => q.eq("meetingId", meeting._id)).take(400),
+      ctx.db.query("meetingChat").withIndex("by_meetingId", (q) => q.eq("meetingId", meeting._id)).take(MAX_CHAT_ROWS),
+      Promise.all((meeting.recordingIds ?? []).map(stored)),
+    ]);
+    return {
+      title: meeting.title, startsAt: meeting.startsAt,
+      recordings: recordings.filter((file) => file !== null),
+      chat: await Promise.all(messages.map(async ({ name, text, fileId, _creationTime }) => ({ name, text, at: _creationTime, file: fileId ? await stored(fileId) : null }))),
+      transcript: lines.filter((line) => !line.text.startsWith("(chat) ")).map(({ name, text, _creationTime }) => ({ name, text, at: _creationTime })),
+    };
   },
 });

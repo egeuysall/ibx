@@ -147,6 +147,7 @@ export default defineSchema({
     aiCalls: v.optional(v.number()),
     uploads: v.optional(v.number()),
     fileIds: v.optional(v.array(v.id("attachments"))),
+    recordingIds: v.optional(v.array(v.id("attachments"))),
     createdAt: v.number(),
   })
     .index("by_code", ["code"])
@@ -163,7 +164,13 @@ export default defineSchema({
     ahead: v.optional(v.number()),
     calendarId: v.optional(v.id("calendars")),
   }).index("by_ownerKey", ["ownerKey"]),
-  // Kept only until the notes are written.
+  // The chat as it happened, for the owner to read afterwards.
+  meetingChat: defineTable({
+    meetingId: v.id("meetings"),
+    name: v.string(),
+    text: v.string(),
+    fileId: v.optional(v.id("attachments")),
+  }).index("by_meetingId", ["meetingId"]),
   meetingTranscript: defineTable({
     meetingId: v.id("meetings"),
     name: v.string(),

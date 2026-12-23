@@ -11,6 +11,7 @@ import { CHAT_FILE_TYPES, MAX_PEERS, MEETING_MS } from "@/lib/meet";
 import { request } from "@/components/calendar/request";
 import { cn } from "@/lib/utils";
 import { useCall } from "./use-call";
+import { useRecorder } from "./use-recorder";
 
 function Video({ stream, label, muted, contain, mirrored, className }: {
   stream: MediaStream | null; label: string; muted?: boolean; contain?: boolean; mirrored?: boolean; className?: string;
@@ -38,6 +39,11 @@ function Room({ code, title }: { code: string; title: string }) {
   const [owner, setOwner] = useState(false);
   const [confirmEnd, setConfirmEnd] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
+  const { state: recording, unsaved } = useRecorder(code, owner && call.status === "live" && call.notes, [
+    ...(call.media ? [{ id: "me", name: name.trim() || "you", stream: call.media, screen: false }] : []),
+    ...(call.screen ? [{ id: "my-screen", name: "shared screen", stream: call.screen, screen: true }] : []),
+    ...call.participants.map((person) => ({ id: person.id, name: person.name, stream: person.stream, screen: person.sharing })),
+  ]);
   useEffect(() => { void request<{ owner: boolean }>(`/api/meet/${code}`).then((data) => setOwner(data.owner)).catch(() => {}); }, [code]);
   const failed = (reason: unknown) => toast.error(reason instanceof Error ? reason.message : "Something went wrong.");
   const sendFile = (file: File | undefined) => { if (file) void call.sendFile(file).catch(failed); };
@@ -67,7 +73,7 @@ function Room({ code, title }: { code: string; title: string }) {
     }}>
       <h1 className="text-sm">{title}</h1>
       <p className="text-xs text-muted-foreground">up to {MAX_PEERS} people, {MEETING_MS / 60_000} minutes. your camera and microphone turn on when you join.</p>
-      <p className="text-xs text-muted-foreground">the meeting summary is on unless the owner turns it off: cloudflare ai listens to what you say, and only the owner sees the summary.</p>
+      <p className="text-xs text-muted-foreground">the owner keeps the chat. unless they turn it off, the meeting is also recorded, transcribed by cloudflare ai and summarized. only the owner sees these.</p>
       <Input autoFocus aria-label="Your name" placeholder="your name" value={name} maxLength={40} onChange={(event) => setName(event.target.value)} className="h-8 border border-border bg-background px-2" />
       {call.error && <p role="alert" className="text-xs text-destructive">{call.error}</p>}
       <Button type="submit" size="sm" disabled={!name.trim() || call.status === "joining"}>{call.status === "joining" ? "joining..." : "join"}</Button>
@@ -77,6 +83,9 @@ function Room({ code, title }: { code: string; title: string }) {
 
   if (call.status === "ended") return <main className="flex min-h-dvh flex-col items-center justify-center gap-3 p-4 text-sm">
     <p>you left the meeting.</p>
+    {recording === "saving" && <p role="status" className="text-xs text-muted-foreground">saving the recording. keep this tab open.</p>}
+    {recording === "saved" && <p role="status" className="text-xs text-muted-foreground">recording saved.</p>}
+    {recording === "failed" && <p role="alert" className="text-xs text-destructive">the recording could not be saved.{unsaved && <> <a href={unsaved.url} download={unsaved.name} className="underline underline-offset-2">download it</a></>}</p>}
     {owner && <Button variant="outline" size="sm" render={<Link href="/meet" />} nativeButton={false}>back to meet</Button>}
   </main>;
 
@@ -91,8 +100,8 @@ function Room({ code, title }: { code: string; title: string }) {
     <header className="flex h-12 shrink-0 items-center gap-3 border-b border-border px-4">
       <h1 className="min-w-0 truncate text-sm">{title}</h1>
       <span className="text-xs tabular-nums text-muted-foreground" aria-label="Time left">{Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")} left</span>
-      {call.notes && <span className="text-xs text-muted-foreground">summary on</span>}
-      {owner && <Button variant="ghost" size="sm" className="ml-auto" onClick={() => void request(`/api/meet/${code}`, "PATCH", { notes: !call.notes }).then(() => toast.success(call.notes ? "Summary turns off in a moment." : "Summary turns on in a moment."), failed)}>{call.notes ? "stop summary" : "summarize"}</Button>}
+      {call.notes && <span className="text-xs text-muted-foreground">recording and summary on</span>}
+      {owner && <Button variant="ghost" size="sm" className="ml-auto" onClick={() => void request(`/api/meet/${code}`, "PATCH", { notes: !call.notes }).then(() => toast.success(call.notes ? "Recording turns off in a moment." : "Recording turns on in a moment."), failed)}>{call.notes ? "stop recording" : "record"}</Button>}
       <Button variant="ghost" size="sm" className={owner ? undefined : "ml-auto"} onClick={copy}>copy link</Button>
     </header>
     <div className="flex min-h-0 flex-1 flex-col md:flex-row">

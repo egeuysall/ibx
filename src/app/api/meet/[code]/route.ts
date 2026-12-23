@@ -69,6 +69,10 @@ async function handlePOST(request: NextRequest, { params }: Context) {
     await convex.mutation(api.meetings.addLine, { ...me, text: body.text });
     return NextResponse.json({ ok: true });
   }
+  if (body.action === "chat" && typeof body.text === "string") {
+    await convex.mutation(api.meetings.chat, { ...me, text: body.text });
+    return NextResponse.json({ ok: true });
+  }
   if (body.action === "transcribe" && typeof body.audio === "string" && body.audio.length <= MAX_AUDIO_CHARS) {
     if (!await convex.mutation(api.meetings.spend, { ...me, kind: "ai" })) return NextResponse.json({ ok: false });
     const text = await transcribe(body.audio);

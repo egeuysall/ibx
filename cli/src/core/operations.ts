@@ -128,6 +128,7 @@ export const OPERATIONS: Operation[] = [
     run: async (client, input) => client.call("/api/events", "POST", await eventBody(client, { ...input, meet: true })) },
   { name: "meet_end", description: "End a meeting for everyone.", fields: { code }, run: (client, input) => client.call(`/api/meet/${path(input.code)}`, "DELETE") },
   { name: "meet_summary", description: "A finished meeting's AI bullet-point summary, writing it if needed.", fields: { code }, run: (client, input) => client.call(`/api/meet/${path(input.code)}/notes`) },
+  { name: "meet_history", description: "A past meeting's recordings, chat, transcript and summary.", fields: { code }, run: (client, input) => client.call(`/api/meet/${path(input.code)}/record`) },
   { name: "meet_record", description: "Turn a meeting's AI summary on or off.", fields: { code, on: { type: "boolean", description: "false stops writing down what is said", required: true } },
     run: (client, input) => client.call(`/api/meet/${path(input.code)}`, "PATCH", { notes: flag(input.on) }) },
   { name: "meet_todo", description: "Create a todo from a meeting's summary.", fields: { code }, run: (client, input) => client.call(`/api/meet/${path(input.code)}/notes`, "POST", {}) },

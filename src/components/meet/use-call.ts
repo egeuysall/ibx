@@ -317,7 +317,7 @@ export function useCall(code: string) {
     if (!clean) return;
     broadcast({ type: "chat", text: clean });
     const seat = identity();
-    if (notes && seat) void post(code, { action: "line", text: `(chat) ${clean}`, ...seat }).catch(() => {});
+    if (seat) void post(code, { action: "chat", text: clean, ...seat }).catch(() => {});
     setMessages((current) => [...current.slice(-199), { id: messageId.current++, from: "you", text: clean, mine: true }]);
   }
 

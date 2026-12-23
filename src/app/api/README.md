@@ -155,6 +155,11 @@ ibx mcp add   # signs you in, then adds it to Claude Code; other agents take the
 - `GET /api/search?q=<words>` => `{ results: [{ kind, id, title, snippet, href, date }] }`
 - `POST /api/search` reads the text of a few new files => `{ indexed, remaining }`
 
+## Past meetings
+
+- `GET /api/meet/:code/record` => `{ title, startsAt, notes, recordings, chat, transcript }`
+- `POST /api/meet/:code/record` with `{ fileId }` attaches an uploaded video
+
 ## Calendars
 
 Colors are gray shades `g1` to `g8`.
