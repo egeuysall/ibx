@@ -147,7 +147,7 @@ curl -sS "$IBX_BASE_URL/api/calendar/ics?token=icf_xxx"
 `POST /api/mcp` is a stateless Streamable HTTP MCP server. Send the same Bearer key.
 
 ```bash
-ibx mcp add   # after ibx login; or add the URL and header to your agent by hand
+ibx mcp add   # signs you in, then adds it to Claude Code; other agents take the URL and header
 ```
 
 ## Calendars

@@ -9,7 +9,7 @@ import { CliAnsiOutput } from "@/components/landing/cli-ansi-output";
 type Entry = { command: string; output: string };
 type ShellBuiltin = "clear" | "history" | "help" | "exit";
 const installCommand = "curl -fsSL https://ibx.egeuysal.com/install.sh | bash";
-const mcpCommand = "ibx login && ibx mcp add";
+const mcpCommand = "ibx mcp add";
 const terminalStorageKey = "ibx:landing-cli:v1";
 const terminalOpenKey = "ibx:landing-cli-open:v1";
 const terminalWidthKey = "ibx:landing-cli-width:v1";

@@ -38,7 +38,7 @@ The MCP server is hosted at `https://ibx.egeuysal.com/api/mcp` and authenticates
 ibx mcp add
 ```
 
-It adds the server to Claude Code with the key from `ibx login`. Other agents: use the URL above with the header `Authorization: Bearer <your API key>`.
+It opens the `ibx login` page in your browser, then adds the server to Claude Code. Other agents: use the URL above with the header `Authorization: Bearer <your API key>`.
 
 A read-only key can only use the tools that read.
 
