@@ -19,6 +19,7 @@ import type * as functions from "../functions.js";
 import type * as meetings from "../meetings.js";
 import type * as publications from "../publications.js";
 import type * as reminders from "../reminders.js";
+import type * as search from "../search.js";
 import type * as serverAuth from "../serverAuth.js";
 import type * as sessions from "../sessions.js";
 import type * as sync from "../sync.js";
@@ -43,6 +44,7 @@ declare const fullApi: ApiFromModules<{
   meetings: typeof meetings;
   publications: typeof publications;
   reminders: typeof reminders;
+  search: typeof search;
   serverAuth: typeof serverAuth;
   sessions: typeof sessions;
   sync: typeof sync;

@@ -46,6 +46,12 @@ export function MeetHome() {
   }
   const makeTodo = (code: string) => void request(`/api/meet/${code}/notes`, "POST").then(() => { toast.success("Todo added."); setNotes(null); }, failed);
 
+  // A search result links straight to a meeting's summary.
+  useEffect(() => {
+    const code = new URLSearchParams(window.location.search).get("summary");
+    if (code && /^[A-Za-z0-9_-]{16}$/.test(code)) void openNotes(code);
+  }, []);
+
   useEffect(() => {
     const load = () => void request<Home>("/api/meet").then((data) => { setHome(data); setError(""); }).catch((reason: Error) => setError(reason.message));
     load();

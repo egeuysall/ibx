@@ -1,5 +1,6 @@
 "use client";
 
+import { SearchEverything } from "@/components/search/search-everything";
 import { useClerk } from "@clerk/nextjs";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -34,13 +35,6 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import {
   Sidebar,
   SidebarContent,
@@ -984,7 +978,6 @@ export function AppShell({
   const pushUpdatesEnabled = true;
   const [promptInput, setPromptInput] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
-  const [isCommandCenterOpen, setIsCommandCenterOpen] = useState(false);
   const [isTerminalOpen, setIsTerminalOpen] = useState(false);
   const [isTerminalRendered, setIsTerminalRendered] = useState(false);
   const [terminalInput, setTerminalInput] = useState("");
@@ -3088,12 +3081,6 @@ export function AppShell({
           target.tagName === "TEXTAREA" ||
           target.isContentEditable);
 
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        setIsCommandCenterOpen(true);
-        return;
-      }
-
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "f") {
         event.preventDefault();
         searchInputRef.current?.focus();
@@ -3218,6 +3205,11 @@ export function AppShell({
             </div>
           </SidebarHeader>
           <SidebarContent>
+            <SidebarGroup>
+              <SidebarGroupContent>
+                <SearchEverything />
+              </SidebarGroupContent>
+            </SidebarGroup>
             <SidebarGroup>
               <SidebarGroupLabel>focus</SidebarGroupLabel>
               <SidebarGroupContent>
@@ -3391,14 +3383,6 @@ export function AppShell({
                 className="hidden h-8 w-40 border-0 bg-transparent px-1 text-[0.8rem] shadow-none focus-visible:ring-0 sm:block"
                 aria-label="Search todos"
               />
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                onClick={() => setIsCommandCenterOpen(true)}
-              >
-                cmd
-              </Button>
               <Button
                 type="button"
                 size="sm"
@@ -4119,95 +4103,6 @@ export function AppShell({
             )}
           </main>
         </SidebarInset>
-        <Dialog
-          open={isCommandCenterOpen}
-          onOpenChange={setIsCommandCenterOpen}
-        >
-          <DialogContent className="max-w-md gap-3">
-            <DialogHeader>
-              <DialogTitle>command center</DialogTitle>
-              <DialogDescription>
-                Run common IBX actions without leaving the current view.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="grid gap-2">
-              <Input
-                value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder="search todos"
-                autoFocus
-              />
-              <div className="grid grid-cols-2 gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    setIsCommandCenterOpen(false);
-                    promptInputRef.current?.focus();
-                  }}
-                >
-                  create todo
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    setActiveFilter("archive");
-                    setIsCommandCenterOpen(false);
-                  }}
-                >
-                  open archive
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    setIsCommandCenterOpen(false);
-                    setIsArchiveCleanupOpen(true);
-                  }}
-                >
-                  clean archive
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    setIsCommandCenterOpen(false);
-                    openTerminal();
-                  }}
-                >
-                  terminal mode
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    const firstTodo = visibleTodos[0];
-                    if (firstTodo) {
-                      setEditingTodoId(firstTodo.id);
-                      setEditingTitleInput(firstTodo.title);
-                      setEditingLinksInput(
-                        getTodoDisplayMeta(firstTodo.notes).linksInputValue,
-                      );
-                      setIsCommandCenterOpen(false);
-                    }
-                  }}
-                >
-                  edit first
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setIsCommandCenterOpen(false)}
-                  render={<Link href="/settings" prefetch={false} />}
-                >
-                  settings
-                </Button>
-              </div>
-            </div>
-          </DialogContent>
-        </Dialog>
-
         {isTerminalRendered ? (
           <div
             className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background text-foreground will-change-transform"

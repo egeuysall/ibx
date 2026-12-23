@@ -115,6 +115,13 @@ export default defineSchema({
   })
     .index("by_ownerKey_and_opId", ["ownerKey", "opId"])
     .index("by_ownerKey_and_createdAt", ["ownerKey", "createdAt"]),
+  fileTexts: defineTable({
+    ownerKey: v.union(v.string(), v.null()),
+    attachmentId: v.id("attachments"),
+    text: v.string(),
+  })
+    .index("by_attachmentId", ["attachmentId"])
+    .searchIndex("search_text", { searchField: "text", filterFields: ["ownerKey"] }),
   calendars: defineTable({
     ownerKey: v.union(v.string(), v.null()),
     name: v.string(),
@@ -221,6 +228,8 @@ export default defineSchema({
     updatedAt: v.number(),
     deletedAt: v.optional(v.union(v.number(), v.null())),
     expiresAt: v.optional(v.number()),
+    /** The stored bytes whose text is in fileTexts, so a replaced file is read again. */
+    textKey: v.optional(v.string()),
   })
     .index("by_parentKind_and_parentId", ["parentKind", "parentId"])
     .index("by_parentKind_and_parentId_and_createdAt", [

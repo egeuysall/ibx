@@ -160,6 +160,13 @@ export const OPERATIONS: Operation[] = [
   { name: "todo_done", description: "Mark a todo done.", fields: { id }, run: (client, input) => client.call(`/api/todos/${path(input.id)}`, "PATCH", { status: "done" }) },
   { name: "todo_block", description: "Put a todo on the calendar as a time block.", fields: { id, start: { type: "string", description: "start", required: true }, hours: { type: "number", description: "length in hours, default 1" } },
     run: (client, input) => client.call(`/api/todos/${path(input.id)}`, "PATCH", { timeBlockStart: time(input.start, "start"), estimatedHours: Number(input.hours ?? 1) }) },
+  { name: "search", description: "Search todos, events, meeting summaries, and file names and contents.", fields: { query: { type: "string", description: "words that must all appear", required: true } },
+    run: async (client, input) => {
+      // Reads a few new files first; a read-only key skips this.
+      await client.call("/api/search", "POST", {}).catch(() => {});
+      const { results } = await client.call<{ results: Array<{ href: string; date: number }> }>(`/api/search?q=${path(input.query)}`);
+      return results.map(({ href, date, ...result }) => ({ ...result, url: `${client.baseUrl}${href}`, date: new Date(date).toISOString() }));
+    } },
   { name: "file_list", description: "List files with their ids, for attaching to events or sharing.", fields: { cursor: { type: "string", description: "next page, from the previous result" } },
     run: (client, input) => client.call(`/api/files${input.cursor ? `?cursor=${path(input.cursor)}` : ""}`) },
   { name: "file_visibility", description: "Make a file public or private.", fields: { id, visibility: { type: "string", description: "public or private", required: true } },

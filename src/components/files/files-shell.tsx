@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { useTheme } from "@/hooks/useTheme";
+import { SearchEverything } from "@/components/search/search-everything";
 import { SidebarAccount } from "@/components/layout/sidebar-account";
 import { Input } from "@/components/ui/input";
 import {
@@ -133,6 +134,7 @@ export function FilesShell({ children, username, terminalStorageKey, title = "fi
           </div>
         </SidebarHeader>
         <SidebarContent>
+          <SidebarGroup><SidebarGroupContent><SearchEverything /></SidebarGroupContent></SidebarGroup>
           {[
             { label: "focus", links: [
               ["zen", "/app?view=zen", ">"], ["today", "/app?view=today", "\\"],

@@ -77,6 +77,9 @@ export function CalendarView() {
       const saved: unknown = JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? "[]");
       if (Array.isArray(saved)) setHidden(saved.filter((id) => typeof id === "string"));
     } catch { /* Storage may be unavailable. */ }
+    // A search result links to the week an event is in.
+    const date = Number(new URLSearchParams(window.location.search).get("date"));
+    if (date > 0) setAnchor(startOfDay(date));
     setMounted(true);
     const timer = window.setInterval(() => setNow(Date.now()), 60_000);
     return () => window.clearInterval(timer);

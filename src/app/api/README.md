@@ -150,6 +150,11 @@ curl -sS "$IBX_BASE_URL/api/calendar/ics?token=icf_xxx"
 ibx mcp add   # signs you in, then adds it to Claude Code; other agents take the URL and header
 ```
 
+## Search
+
+- `GET /api/search?q=<words>` => `{ results: [{ kind, id, title, snippet, href, date }] }`
+- `POST /api/search` reads the text of a few new files => `{ indexed, remaining }`
+
 ## Calendars
 
 Colors are gray shades `g1` to `g8`.

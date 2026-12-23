@@ -4,7 +4,7 @@ import { runAttachCommand } from "./commands/attach.js";
 import { runAuthCommand } from "./commands/auth.js";
 import { runCalendarCommand } from "./commands/calendar.js";
 import { runFilesCommand } from "./commands/files.js";
-import { runOperationCommand } from "./commands/agenda.js";
+import { runOperationCommand, runSearchCommand } from "./commands/agenda.js";
 import { runPageCommand } from "./commands/page.js";
 import { runPublishCommand } from "./commands/publish.js";
 import { runSelfUpdateCommand } from "./commands/self-update.js";
@@ -61,6 +61,11 @@ export const CLI_COMMANDS = {
     description: "Start, schedule and end video meetings; read their summaries.",
     examples: ["ibx meet start", 'ibx meet schedule "sync" --start 2026-12-23T16:00', "ibx meet summary <code>", "ibx meet todo <code>", "ibx meet booking on"],
     run: (parsed: ParsedArgs) => runOperationCommand("meet", parsed),
+  },
+  search: {
+    description: "Search todos, events, summaries and files.",
+    examples: ['ibx search launch plan'],
+    run: runSearchCommand,
   },
   mcp: {
     description: "Connect your agents to ibx over MCP.",

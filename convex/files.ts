@@ -57,6 +57,9 @@ export const purgeFile = mutation({
     const file = await ownedFile(ctx, args.ownerKey, args.attachmentId, "pendingDelete");
     if (!file) return false;
     if (file.storageId) await ctx.storage.delete(file.storageId);
+    // Its readable text goes with it.
+    const text = await ctx.db.query("fileTexts").withIndex("by_attachmentId", (q) => q.eq("attachmentId", file._id)).unique();
+    if (text) await ctx.db.delete(text._id);
     await ctx.db.patch(file._id, { status: "deleted", storageId: undefined, updatedAt: Date.now() });
     return true;
   },

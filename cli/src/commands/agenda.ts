@@ -7,9 +7,9 @@ import { print, printJson } from "../core/output.js";
 import type { ParsedArgs } from "../core/types.js";
 
 /** `ibx events add --title x --start y` runs the event_add operation; results are printed as JSON. */
-export async function runOperationCommand(group: "calendar" | "event" | "meet", parsed: ParsedArgs) {
+export async function runOperationCommand(group: "calendar" | "event" | "meet" | "search", parsed: ParsedArgs) {
   const action = parsed.positionals[1] ?? "list";
-  const name = `${group}_${action === "rm" ? "delete" : action}`;
+  const name = group === "search" ? "search" : `${group}_${action === "rm" ? "delete" : action}`;
   const operation = OPERATIONS.find((item) => item.name === name);
   if (!operation) {
     const choices = OPERATIONS.filter((item) => item.name.startsWith(`${group}_`)).map((item) => item.name.slice(group.length + 1));
@@ -34,4 +34,10 @@ export async function runOperationCommand(group: "calendar" | "event" | "meet", 
   });
   if (parsed.options.json === true) return printJson(result);
   print(JSON.stringify(result, null, 2));
+}
+
+/** `ibx search launch plan`: every word after the command is part of the query. */
+export async function runSearchCommand(parsed: ParsedArgs) {
+  const query = String(parsed.options.query ?? parsed.positionals.slice(1).join(" "));
+  return runOperationCommand("search", { ...parsed, positionals: ["search"], options: { ...parsed.options, query } });
 }

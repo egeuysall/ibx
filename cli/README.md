@@ -28,6 +28,8 @@ ibx td
 - `ibx meet list | start | schedule <title> --start <iso> | end <code> | summary <code> | record <code> --on false | todo <code>`
 - `ibx meet booking [--on true] [--days mon,tue --from 16:00 --to 20:00 --gap 30 --notice 4 --ahead 14 --calendar <id> --timezone America/Chicago]`
 
+- `ibx search <words>` (todos, events, meeting summaries, file names and contents)
+
 Every command prints JSON.
 
 ## agents (MCP)
