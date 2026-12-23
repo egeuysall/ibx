@@ -21,6 +21,27 @@ ibx publish <todoId>
 ibx td
 ```
 
+## calendar and meetings
+
+- `ibx calendar list | add <name> | update <id> [--name x --color g3] | share <id> | unshare <id> | delete <id>`
+- `ibx events list | add <title> --start <iso> [--minutes 45 --allDay --files id,id --todos id,id] | update <id> | delete <id> | share <id> | unshare <id>`
+- `ibx meet list | start | schedule <title> --start <iso> | end <code> | summary <code> | record <code> --on false | todo <code>`
+- `ibx meet booking [--on true] [--days mon,tue --from 16:00 --to 20:00 --gap 30 --notice 4 --ahead 14 --calendar <id> --timezone America/Chicago]`
+
+Every command prints JSON.
+
+## agents (MCP)
+
+The MCP server is hosted at `https://ibx.egeuysal.com/api/mcp` and authenticates with an API key. Nothing runs locally.
+
+```bash
+ibx mcp add
+```
+
+It adds the server to Claude Code with the key from `ibx login`. Other agents: use the URL above with the header `Authorization: Bearer <your API key>`.
+
+A read-only key can only use the tools that read.
+
 ## commands
 
 - `ibx login [--url https://ibx.egeuysal.com]`

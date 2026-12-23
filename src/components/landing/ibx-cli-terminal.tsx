@@ -9,6 +9,7 @@ import { CliAnsiOutput } from "@/components/landing/cli-ansi-output";
 type Entry = { command: string; output: string };
 type ShellBuiltin = "clear" | "history" | "help" | "exit";
 const installCommand = "curl -fsSL https://ibx.egeuysal.com/install.sh | bash";
+const mcpCommand = "ibx login && ibx mcp add";
 const terminalStorageKey = "ibx:landing-cli:v1";
 const terminalOpenKey = "ibx:landing-cli-open:v1";
 const terminalWidthKey = "ibx:landing-cli-width:v1";
@@ -21,8 +22,8 @@ function clampPanelWidth(width: number) {
   return Math.round(Math.min(maxWidth, Math.max(minWidth, width)));
 }
 
-function InstallCommand() {
-  const lines = useHighlightedCode(installCommand, "bash");
+function CopyCommand({ command }: { command: string }) {
+  const lines = useHighlightedCode(command, "bash");
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -34,7 +35,7 @@ function InstallCommand() {
   return (
     <CodeBlock className="mt-3 rounded-sm border border-border text-xs" size="sm" style={{ background: "var(--code-highlight-bg)" }}>
       <CodeBlockActions>
-        <button type="button" className="rounded-sm border border-border px-2 py-1 text-[10px] text-muted-foreground transition-colors hover:border-foreground hover:text-foreground" onClick={() => void navigator.clipboard.writeText(installCommand).then(() => setCopied(true))}>
+        <button type="button" className="rounded-sm border border-border px-2 py-1 text-[10px] text-muted-foreground transition-colors hover:border-foreground hover:text-foreground" onClick={() => void navigator.clipboard.writeText(command).then(() => setCopied(true))}>
           {copied ? "copied" : "copy"}
         </button>
       </CodeBlockActions>
@@ -329,7 +330,9 @@ export function IbxCliTerminal() {
           <p className="mt-1 text-xs leading-5 text-muted-foreground">try ibx --help or ibx files list. commands run in an isolated demo account, not your own.</p>
         </div>
       </div>
-      <InstallCommand />
+      <CopyCommand command={installCommand} />
+      <p className="mt-3 text-xs leading-5 text-muted-foreground">then connect claude code to your tasks, calendar and meetings over mcp.</p>
+      <CopyCommand command={mcpCommand} />
 
       <form
         className="mt-3 flex items-baseline gap-2 font-mono text-[13px]"

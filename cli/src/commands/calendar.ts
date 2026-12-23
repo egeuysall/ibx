@@ -6,8 +6,10 @@ import { requestJson } from "../core/http.js";
 import { color, logEvent, print, printInfo, printJson, printOk, printWarn } from "../core/output.js";
 import type { ParsedArgs } from "../core/types.js";
 import { normalizeCalendarSubcommand } from "./normalize.js";
+import { runOperationCommand } from "./agenda.js";
 
 export async function runCalendarCommand(parsed: ParsedArgs) {
+  if (["list", "add", "update", "share", "unshare", "delete", "rm"].includes(parsed.positionals[1] ?? "")) return runOperationCommand("calendar", parsed);
   const subcommand = normalizeCalendarSubcommand(parsed.positionals[1] ?? "status");
   const outputJson = hasFlag(parsed, "json");
   const config = await requireConfig();

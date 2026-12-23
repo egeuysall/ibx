@@ -1,8 +1,10 @@
+import { runMcpCommand } from "./commands/mcp.js";
 import { runAddCommand } from "./commands/add.js";
 import { runAttachCommand } from "./commands/attach.js";
 import { runAuthCommand } from "./commands/auth.js";
 import { runCalendarCommand } from "./commands/calendar.js";
 import { runFilesCommand } from "./commands/files.js";
+import { runOperationCommand } from "./commands/agenda.js";
 import { runPageCommand } from "./commands/page.js";
 import { runPublishCommand } from "./commands/publish.js";
 import { runSelfUpdateCommand } from "./commands/self-update.js";
@@ -46,9 +48,24 @@ export const CLI_COMMANDS = {
     run: runTodosCommand,
   },
   calendar: {
-    description: "Inspect or rotate the private calendar feed.",
-    examples: ["ibx calendar status", "ibx calendar rotate"],
+    description: "Manage calendars, their public links and the private feed.",
+    examples: ["ibx calendar list", "ibx calendar add school", "ibx calendar share <id>", "ibx calendar status", "ibx calendar rotate"],
     run: runCalendarCommand,
+  },
+  events: {
+    description: "List, add, change and share calendar events.",
+    examples: ["ibx events list", 'ibx events add "study" --start 2026-12-23T16:00 --minutes 45', "ibx events update <id> --start 2026-12-24T16:00", "ibx events share <id>"],
+    run: (parsed: ParsedArgs) => runOperationCommand("event", parsed),
+  },
+  meet: {
+    description: "Start, schedule and end video meetings; read their summaries.",
+    examples: ["ibx meet start", 'ibx meet schedule "sync" --start 2026-12-23T16:00', "ibx meet summary <code>", "ibx meet todo <code>", "ibx meet booking on"],
+    run: (parsed: ParsedArgs) => runOperationCommand("meet", parsed),
+  },
+  mcp: {
+    description: "Connect your agents to ibx over MCP.",
+    examples: ["ibx mcp add"],
+    run: (parsed: ParsedArgs) => runMcpCommand(parsed),
   },
   sync: {
     description: "Pull the latest account changes.",
