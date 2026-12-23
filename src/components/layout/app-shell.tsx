@@ -3298,6 +3298,28 @@ export function AppShell({
                 <SidebarMenu>
                   <SidebarMenuItem>
                     <SidebarMenuButton
+                      render={<Link href="/calendar" prefetch={false} />}
+                      aria-label="calendar"
+                      tooltip="calendar"
+                      className="group-data-[collapsible=icon]:justify-center"
+                    >
+                      <span className="group-data-[collapsible=icon]:hidden">calendar</span>
+                      <span aria-hidden className="hidden group-data-[collapsible=icon]:inline">#</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton
+                      render={<Link href="/meet" prefetch={false} />}
+                      aria-label="meet"
+                      tooltip="meet"
+                      className="group-data-[collapsible=icon]:justify-center"
+                    >
+                      <span className="group-data-[collapsible=icon]:hidden">meet</span>
+                      <span aria-hidden className="hidden group-data-[collapsible=icon]:inline">@</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton
                       render={<Link href="/files" prefetch={false} />}
                       aria-label="files"
                       tooltip="files"

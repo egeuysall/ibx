@@ -13,7 +13,7 @@ import {
 
 type FileTreeNode = { type: "folder" | "file"; id: string; name: string; children?: FileTreeNode[] };
 
-export function FilesShell({ children, username, terminalStorageKey }: { children: ReactNode; username: string | null; terminalStorageKey: string }) {
+export function FilesShell({ children, username, terminalStorageKey, title = "files", active = "/files" }: { children: ReactNode; username: string | null; terminalStorageKey: string; title?: string; active?: "/files" | "/calendar" | "/meet" }) {
   useTheme();
   const [terminalOpen, setTerminalOpen] = useState(false);
   const [terminalHydrated, setTerminalHydrated] = useState(false);
@@ -138,14 +138,14 @@ export function FilesShell({ children, username, terminalStorageKey }: { childre
               ["zen", "/app?view=zen", ">"], ["today", "/app?view=today", "\\"],
               ["upcoming", "/app?view=upcoming", "/"], ["archive", "/app?view=archive", "["],
             ] },
-            { label: "workspace", links: [["files", "/files", "~"], ["settings", "/settings", "]"]] },
+            { label: "workspace", links: [["calendar", "/calendar", "#"], ["meet", "/meet", "@"], ["files", "/files", "~"], ["settings", "/settings", "]"]] },
           ].map((group) => (
             <SidebarGroup key={group.label}>
               <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
               <SidebarGroupContent><SidebarMenu>
                 {group.links.map(([label, href, symbol]) => (
                   <SidebarMenuItem key={href}>
-                    <SidebarMenuButton isActive={href === "/files"} tooltip={label} aria-label={label}
+                    <SidebarMenuButton isActive={href === active} tooltip={label} aria-label={label}
                       render={<Link href={href} prefetch={false} />}
                       className="group-data-[collapsible=icon]:justify-center">
                       <span className="group-data-[collapsible=icon]:hidden">{label}</span>
@@ -164,7 +164,7 @@ export function FilesShell({ children, username, terminalStorageKey }: { childre
         <header className="sticky top-0 z-10 flex h-12 shrink-0 items-center justify-between gap-3 border-b bg-background px-4 md:px-6">
           <div className="flex items-center gap-2">
             <SidebarTrigger className="md:hidden" size="icon-sm" variant="ghost" />
-            <h1 className="text-sm text-muted-foreground">{"> files"}</h1>
+            <h1 className="text-sm text-muted-foreground">{`> ${title}`}</h1>
           </div>
           {username && <Link href={`/${encodeURIComponent(username)}`} className="text-xs no-underline">public profile</Link>}
         </header>

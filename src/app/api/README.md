@@ -142,6 +142,50 @@ Read-only ICS feed URL for calendar subscription (private URL token).
 curl -sS "$IBX_BASE_URL/api/calendar/ics?token=icf_xxx"
 ```
 
+## MCP
+
+`POST /api/mcp` is a stateless Streamable HTTP MCP server. Send the same Bearer key.
+
+```bash
+ibx mcp add   # after ibx login; or add the URL and header to your agent by hand
+```
+
+## Calendars
+
+Colors are gray shades `g1` to `g8`.
+
+- `GET /api/calendars` => `{ calendars: [{ id, name, color, shareToken }] }`
+- `POST /api/calendars` `{ name, color }` => `{ id }`
+- `PATCH /api/calendars/:id` `{ name?, color?, shared? }`. A shared calendar is public at its `url` (`/:username/calendar/:name`, plus `/feed` to subscribe).
+- `DELETE /api/calendars/:id` (its events move to another calendar)
+
+## Events
+
+Times are Unix milliseconds. `recurrence` is `none`, `daily`, `weekly` or `monthly`.
+
+- `GET /api/events?before=<ms>` => `{ events }` that start before that time
+- `POST /api/events` `{ title, notes, start, end, allDay, calendarId, recurrence, fileIds, todoIds, meet? }` => `{ id }`. `meet: true` makes it a 15 minute video meeting.
+- `PUT /api/events/:id` same body without `meet`
+- `DELETE /api/events/:id`
+- `POST /api/events/:id/share` => public link. `DELETE` turns it off.
+
+## Meetings
+
+15 minutes each, at most 2 a day.
+
+- `GET /api/meet` => `{ used, limit, booking, settings, username, meetings, past }`
+- `POST /api/meet` => `{ code, url }` (instant meeting)
+- `PATCH /api/meet` `{ booking?, settings? }`. `settings` is `{ timezone, week, gap, notice, ahead, calendarId? }`; `week` has 7 entries from Sunday, each `{ from, to }` in minutes after midnight or `null`.
+- `DELETE /api/meet/:code` ends it for everyone
+- `PATCH /api/meet/:code` `{ notes: boolean }` turns the AI summary on or off
+- `GET /api/meet/:code/notes` => `{ title, notes, ended }`, the bullet-point summary, written on first request
+- `POST /api/meet/:code/notes` makes a todo from the summary
+
+### Public booking (no key)
+
+- `GET /api/public/meet/:username` => `{ slots }` (Unix ms)
+- `POST /api/public/meet/:username` `{ name, topic?, start }` => `{ url }`
+
 ## Server-Only Bri Publishing Config
 
 `/api/publications/bri` publishes todo pages to Bri from the server. Configure:

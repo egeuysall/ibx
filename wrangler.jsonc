@@ -10,6 +10,7 @@
     { "binding": "CLI_RUNNER", "service": "ibx-cli-runner" }
   ],
   "images": { "binding": "IMAGES" },
+  "ai": { "binding": "AI" },
   "routes": [{ "pattern": "ibx.egeuysal.com", "custom_domain": true }],
   "observability": { "enabled": true }
 }

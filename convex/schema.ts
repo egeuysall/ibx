@@ -115,6 +115,85 @@ export default defineSchema({
   })
     .index("by_ownerKey_and_opId", ["ownerKey", "opId"])
     .index("by_ownerKey_and_createdAt", ["ownerKey", "createdAt"]),
+  calendars: defineTable({
+    ownerKey: v.union(v.string(), v.null()),
+    name: v.string(),
+    color: v.union(v.literal("g1"), v.literal("g2"), v.literal("g3"), v.literal("g4"), v.literal("g5"), v.literal("g6"), v.literal("g7"), v.literal("g8")),
+    // Present only while the calendar is public. Turning sharing off and on again gives a new link.
+    shareToken: v.union(v.string(), v.null()),
+    createdAt: v.number(),
+  })
+    .index("by_ownerKey_and_createdAt", ["ownerKey", "createdAt"])
+    .index("by_shareToken", ["shareToken"]),
+  meetings: defineTable({
+    ownerKey: v.union(v.string(), v.null()),
+    code: v.string(),
+    title: v.string(),
+    startsAt: v.number(),
+    // The day it counts against for the daily limit.
+    day: v.string(),
+    startedAt: v.union(v.number(), v.null()),
+    joins: v.number(),
+    endedAt: v.optional(v.number()),
+    notes: v.optional(v.string()),
+    notesOff: v.optional(v.boolean()),
+    aiCalls: v.optional(v.number()),
+    uploads: v.optional(v.number()),
+    fileIds: v.optional(v.array(v.id("attachments"))),
+    createdAt: v.number(),
+  })
+    .index("by_code", ["code"])
+    .index("by_ownerKey_and_day", ["ownerKey", "day"])
+    .index("by_ownerKey_and_startsAt", ["ownerKey", "startsAt"]),
+  meetingSettings: defineTable({
+    ownerKey: v.union(v.string(), v.null()),
+    // Whether anyone may book a time from the public meet page.
+    booking: v.boolean(),
+    timezone: v.optional(v.string()),
+    week: v.optional(v.array(v.union(v.object({ from: v.number(), to: v.number() }), v.null()))),
+    gap: v.optional(v.number()),
+    notice: v.optional(v.number()),
+    ahead: v.optional(v.number()),
+    calendarId: v.optional(v.id("calendars")),
+  }).index("by_ownerKey", ["ownerKey"]),
+  // Kept only until the notes are written.
+  meetingTranscript: defineTable({
+    meetingId: v.id("meetings"),
+    name: v.string(),
+    text: v.string(),
+  }).index("by_meetingId", ["meetingId"]),
+  meetingPeers: defineTable({
+    meetingId: v.id("meetings"),
+    peerId: v.string(),
+    secret: v.string(),
+    name: v.string(),
+    lastSeen: v.number(),
+  }).index("by_meetingId", ["meetingId"]),
+  // Short-lived connection setup messages. Video, audio and chat never come here.
+  meetingSignals: defineTable({
+    meetingId: v.id("meetings"),
+    to: v.string(),
+    from: v.string(),
+    data: v.string(),
+  }).index("by_meetingId_and_to", ["meetingId", "to"]),
+  calendarEvents: defineTable({
+    meetingCode: v.optional(v.string()),
+    shareToken: v.optional(v.string()),
+    calendarId: v.id("calendars"),
+    ownerKey: v.union(v.string(), v.null()),
+    title: v.string(),
+    notes: v.union(v.string(), v.null()),
+    start: v.number(),
+    end: v.number(),
+    allDay: v.boolean(),
+    recurrence: v.union(v.literal("none"), v.literal("daily"), v.literal("weekly"), v.literal("monthly")),
+    fileIds: v.array(v.id("attachments")),
+    todoIds: v.array(v.id("todos")),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  }).index("by_ownerKey_and_start", ["ownerKey", "start"])
+    .index("by_calendarId_and_start", ["calendarId", "start"])
+    .index("by_shareToken", ["shareToken"]),
   fileViews: defineTable({
     attachmentId: v.id("attachments"),
     count: v.number(),
