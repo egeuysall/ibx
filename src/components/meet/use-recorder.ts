@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { apiClient } from "@/lib/apiClient";
-import { request } from "@/components/calendar/request";
+import { hold, keepChunk, upload, type Recording } from "./recordings";
 
 export type RecordedSource = { id: string; name: string; stream: MediaStream; screen: boolean };
 
@@ -15,18 +14,20 @@ const FRAME_MS = 66;
  * uploaded to the owner's drive when it stops. Nothing extra runs on the server.
  */
 export function useRecorder(code: string, active: boolean, sources: RecordedSource[]) {
-  const [state, setState] = useState<"idle" | "recording" | "saving" | "saved" | "failed">("idle");
+  const [state, setState] = useState<"idle" | "recording" | "saving" | "saved" | "failed" | "unsupported">("idle");
   const [unsaved, setUnsaved] = useState<{ url: string; name: string } | null>(null);
+  const [progress, setProgress] = useState(0);
   const latest = useRef(sources);
   useEffect(() => { latest.current = sources; });
 
   useEffect(() => {
-    if (!active || typeof MediaRecorder === "undefined") return;
+    if (!active) return;
+    if (typeof MediaRecorder === "undefined") return setState("unsupported");
     const canvas = document.createElement("canvas");
     canvas.width = WIDTH;
     canvas.height = HEIGHT;
     const context = canvas.getContext("2d");
-    if (!context || !canvas.captureStream) return;
+    if (!context || !canvas.captureStream) return setState("unsupported");
     const audio = new AudioContext();
     void audio.resume();
     const mix = audio.createMediaStreamDestination();
@@ -84,26 +85,34 @@ export function useRecorder(code: string, active: boolean, sources: RecordedSour
     const stream = canvas.captureStream(1000 / FRAME_MS);
     for (const track of mix.stream.getAudioTracks()) stream.addTrack(track);
     const type = ["video/mp4", "video/webm"].find((value) => MediaRecorder.isTypeSupported(value));
-    if (!type) return;
+    if (!type) return setState("unsupported");
     const recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 500_000, audioBitsPerSecond: 48_000 });
     const chunks: Blob[] = [];
     const startedAt = new Date();
-    recorder.ondataavailable = ({ data }) => { if (data.size) chunks.push(data); };
+    const recording: Recording = { id: `${code}-${startedAt.getTime()}`, code, type, name: `recording ${startedAt.toISOString().slice(0, 16).replace(/[T:]/g, "-")}.${type.slice(6)}` };
+    let release = () => {};
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    void hold(recording.id, () => held);
+    recorder.ondataavailable = ({ data }) => {
+      if (!data.size) return;
+      chunks.push(data);
+      void keepChunk(recording, data).catch((reason) => console.error("meet.recording.keep", reason));
+    };
     recorder.onstop = () => {
       clock.terminate();
       URL.revokeObjectURL(url);
       stream.getTracks().forEach((track) => track.stop());
       void audio.close();
-      const file = new File(chunks, `recording ${startedAt.toISOString().slice(0, 16).replace(/[T:]/g, "-")}.${type.slice(6)}`, { type });
-      if (!file.size) return setState("idle");
+      const file = new File(chunks, recording.name, { type });
+      if (!file.size) { release(); return setState("idle"); }
       setState("saving");
-      void apiClient.uploadAttachmentFile({ parentKind: "file", parentId: "library", file })
-        .then(({ id }) => request(`/api/meet/${code}/record`, "POST", { fileId: id }))
-        .catch(async () => {
-          const response = await fetch(`/api/meet/${code}/record`, { method: "POST", headers: { "Content-Type": type }, body: file });
-          if (!response.ok) throw new Error("Upload failed.");
+      void upload(recording, file, setProgress)
+        .then(() => setState("saved"), (reason) => {
+          console.error("meet.recording.upload", reason);
+          setUnsaved({ url: URL.createObjectURL(file), name: file.name });
+          setState("failed");
         })
-        .then(() => setState("saved"), () => { setUnsaved({ url: URL.createObjectURL(file), name: file.name }); setState("failed"); });
+        .finally(release);
     };
     recorder.start(5_000);
     setState("recording");
@@ -118,5 +127,5 @@ export function useRecorder(code: string, active: boolean, sources: RecordedSour
     return () => window.removeEventListener("beforeunload", warn);
   }, [state]);
 
-  return { state, unsaved };
+  return { state, unsaved, percent: Math.round(progress * 100) };
 }

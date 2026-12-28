@@ -187,7 +187,6 @@ Times are Unix milliseconds. `recurrence` is `none`, `daily`, `weekly` or `month
 - `POST /api/meet` => `{ code, url }` (instant meeting)
 - `PATCH /api/meet` `{ booking?, settings? }`. `settings` is `{ timezone, week, gap, notice, ahead, calendarId? }`; `week` has 7 entries from Sunday, each `{ from, to }` in minutes after midnight or `null`.
 - `DELETE /api/meet/:code` ends it for everyone
-- `PATCH /api/meet/:code` `{ notes: boolean }` turns the AI summary on or off
 - `GET /api/meet/:code/notes` => `{ title, notes, ended }`, the bullet-point summary, written on first request
 - `POST /api/meet/:code/notes` makes a todo from the summary
 

@@ -25,7 +25,7 @@ ibx td
 
 - `ibx calendar list | add <name> | update <id> [--name x --color g3] | share <id> | unshare <id> | delete <id>`
 - `ibx events list | add <title> --start <iso> [--minutes 45 --allDay --files id,id --todos id,id] | update <id> | delete <id> | share <id> | unshare <id>`
-- `ibx meet list | start | schedule <title> --start <iso> | end <code> | summary <code> | record <code> --on false | todo <code>`
+- `ibx meet list | start | schedule <title> --start <iso> | end <code> | summary <code> | todo <code>`
 - `ibx meet booking [--on true] [--days mon,tue --from 16:00 --to 20:00 --gap 30 --notice 4 --ahead 14 --calendar <id> --timezone America/Chicago]`
 
 - `ibx search <words>` (todos, events, meeting summaries, file names and contents)

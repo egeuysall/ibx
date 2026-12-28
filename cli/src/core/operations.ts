@@ -129,8 +129,6 @@ export const OPERATIONS: Operation[] = [
   { name: "meet_end", description: "End a meeting for everyone.", fields: { code }, run: (client, input) => client.call(`/api/meet/${path(input.code)}`, "DELETE") },
   { name: "meet_summary", description: "A finished meeting's AI bullet-point summary, writing it if needed.", fields: { code }, run: (client, input) => client.call(`/api/meet/${path(input.code)}/notes`) },
   { name: "meet_history", description: "A past meeting's recordings, chat, transcript and summary.", fields: { code }, run: (client, input) => client.call(`/api/meet/${path(input.code)}/record`) },
-  { name: "meet_record", description: "Turn a meeting's AI summary on or off.", fields: { code, on: { type: "boolean", description: "false stops writing down what is said", required: true } },
-    run: (client, input) => client.call(`/api/meet/${path(input.code)}`, "PATCH", { notes: flag(input.on) }) },
   { name: "meet_todo", description: "Create a todo from a meeting's summary.", fields: { code }, run: (client, input) => client.call(`/api/meet/${path(input.code)}/notes`, "POST", {}) },
   { name: "meet_booking", description: "Read or change booking: whether anyone can book you, when you are free, and which calendar bookings go to. Pass nothing to just read.",
     fields: {

@@ -13,6 +13,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { MAX_PEERS, MEETING_MS, meetingState, type BookingSettings } from "@/lib/meet";
 import { BookingSettingsDialog } from "./booking-settings";
 import { MeetingPanel } from "./meeting-panel";
+import { recover } from "./recordings";
 
 type Home = {
   used: number; limit: number; booking: boolean; settings: BookingSettings; username: string | null;
@@ -42,6 +43,11 @@ export function MeetHome() {
     if (code && /^[A-Za-z0-9_-]{16}$/.test(code)) setViewing(code);
   }, []);
   const closePanel = useCallback(() => setViewing(""), []);
+
+  // A recording whose tab closed before it uploaded is sent now.
+  useEffect(() => {
+    void recover().then((saved) => { if (saved) toast.success("Saved a recording that had not finished uploading."); }, (reason) => console.error("meet.recording.recover", reason));
+  }, []);
 
   useEffect(() => {
     const load = () => void request<Home>("/api/meet").then((data) => { setHome(data); setError(""); }).catch((reason: Error) => setError(reason.message));

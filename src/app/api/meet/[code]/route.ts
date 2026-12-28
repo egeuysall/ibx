@@ -27,15 +27,6 @@ async function handleDELETE(request: NextRequest, { params }: Context) {
   return ok ? NextResponse.json({ ok }) : NextResponse.json({ error: "Meeting not found." }, { status: 404 });
 }
 
-async function handlePATCH(request: NextRequest, { params }: Context) {
-  const { response, ownerKey } = await authorizeOwner(request);
-  if (response) return response;
-  const body = await request.json().catch(() => null);
-  if (typeof body?.notes !== "boolean") return bad();
-  const ok = await convex.mutation(api.meetings.setNotes, { ownerKey, code: (await params).code, on: body.notes });
-  return ok ? NextResponse.json({ ok }) : NextResponse.json({ error: "Meeting not found." }, { status: 404 });
-}
-
 /**
  * Open to guests: the unguessable meeting code is the invitation. No cookie or account is read here, and the
  * secret handed out on join is what lets a browser act as that participant.
@@ -95,5 +86,4 @@ async function handlePOST(request: NextRequest, { params }: Context) {
 
 export const GET = guarded("meet.owner", handleGET);
 export const POST = guarded("meet.room", explained(handlePOST));
-export const PATCH = guarded("meet.notes.toggle", handlePATCH);
 export const DELETE = guarded("meet.end", handleDELETE);

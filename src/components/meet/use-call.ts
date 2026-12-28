@@ -37,7 +37,6 @@ export function useCall(code: string) {
   const [mic, setMic] = useState(true);
   const [camera, setCamera] = useState(true);
   const [screen, setScreen] = useState<MediaStream | null>(null);
-  const [notes, setNotes] = useState(false);
   const [sendingFile, setSendingFile] = useState(false);
   const flush = useRef<() => Promise<unknown>>(() => Promise.resolve());
 
@@ -176,10 +175,9 @@ export function useCall(code: string) {
     setMic(!!local.current?.getAudioTracks().length);
     setCamera(!!local.current?.getVideoTracks().length);
     try {
-      const joined = await post<{ peerId: string; secret: string; endsAt: number; now: number; notes: boolean; peers: Array<{ id: string; name: string }> }>(code, { action: "join", name });
+      const joined = await post<{ peerId: string; secret: string; endsAt: number; now: number; peers: Array<{ id: string; name: string }> }>(code, { action: "join", name });
       me.current = { peerId: joined.peerId, secret: joined.secret, name };
       alive.current = true;
-      setNotes(joined.notes);
       // The server's clock decides the end, whatever this computer thinks the time is.
       setEndsAt(Date.now() + (joined.endsAt - joined.now));
       setStatus("live");
@@ -207,10 +205,9 @@ export function useCall(code: string) {
       const sending = outbox.current.splice(0, 4);
       try {
         if (identity) {
-          const result = await post<{ ended?: boolean; notes: boolean; signals: Array<{ from: string; data: string }>; peers: Array<{ id: string; name: string }> }>(
+          const result = await post<{ ended?: boolean; signals: Array<{ from: string; data: string }>; peers: Array<{ id: string; name: string }> }>(
             code, { action: "sync", peerId: identity.peerId, secret: identity.secret, send: sending });
           if (result.ended) return hangUp();
-          setNotes(result.notes);
           for (const peer of result.peers) names.current.set(peer.id, peer.name);
           for (const signal of result.signals) await receive(signal.from, signal.data).catch(() => drop(signal.from));
           const present = new Set(result.peers.map((peer) => peer.id));
@@ -229,12 +226,12 @@ export function useCall(code: string) {
     return () => { window.clearTimeout(timer); poke.current = () => {}; };
   }, [status, code, drop, hangUp, receive]);
 
-  // While notes are on, each browser sends only its own microphone, in slices that are complete files.
+  // Each browser sends only its own microphone, in slices that are complete files.
   useEffect(() => {
     const track = media?.getAudioTracks()[0];
     // Held from the start: hanging up forgets the seat before the last slice has been handed over.
     const seat = identity();
-    if (status !== "live" || !notes || !mic || !track || !seat || typeof MediaRecorder === "undefined") return;
+    if (status !== "live" || !mic || !track || !seat || typeof MediaRecorder === "undefined") return;
     let recorder: MediaRecorder | null = null;
     let timer = 0;
     let stopped = false;
@@ -264,7 +261,7 @@ export function useCall(code: string) {
     try { record(); } catch { return; }
     flush.current = stop;
     return () => { void stop(); flush.current = () => Promise.resolve(); };
-  }, [status, notes, mic, media, code]);
+  }, [status, mic, media, code]);
 
   useEffect(() => {
     if (status !== "live") return;
@@ -339,5 +336,5 @@ export function useCall(code: string) {
     } finally { setSendingFile(false); }
   }
 
-  return { notes, sendingFile, sendFile, status, error, participants, messages, endsAt, media, screen, mic, camera, join, leave: hangUp, toggle, toggleScreen, chat };
+  return { sendingFile, sendFile, status, error, participants, messages, endsAt, media, screen, mic, camera, join, leave: hangUp, toggle, toggleScreen, chat };
 }

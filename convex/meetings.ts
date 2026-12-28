@@ -112,7 +112,7 @@ export const join = mutation({
     if (meeting.startedAt === null) await ctx.scheduler.runAt(startedAt + MEETING_MS + 3 * 60_000, internal.meetings.cleanup, { meetingId: meeting._id });
     await ctx.db.patch(meeting._id, { startedAt, joins: meeting.joins + 1 });
     await ctx.db.insert("meetingPeers", { meetingId: meeting._id, peerId: args.peerId, secret: args.secret, name: args.name.trim().slice(0, 40) || "guest", lastSeen: now });
-    return { title: meeting.title, endsAt: startedAt + MEETING_MS, now, notes: !meeting.notesOff, peers: present.map(({ peerId, name }) => ({ id: peerId, name })) };
+    return { title: meeting.title, endsAt: startedAt + MEETING_MS, now, peers: present.map(({ peerId, name }) => ({ id: peerId, name })) };
   },
 });
 
@@ -146,7 +146,6 @@ export const sync = mutation({
     for (const signal of signals) await ctx.db.delete(signal._id);
     return {
       signals: signals.map(({ from, data }) => ({ from, data })),
-      notes: !meeting.notesOff,
       peers: peers.filter((peer) => peer.peerId !== me.peerId && now - peer.lastSeen < PEER_STALE_MS).map(({ peerId, name }) => ({ id: peerId, name })),
     };
   },
@@ -187,17 +186,6 @@ export const end = mutation({
   },
 });
 
-export const setNotes = mutation({
-  args: { ...owner, code: v.string(), on: v.boolean() },
-  handler: async (ctx, args) => {
-    requireServerToken(args.serverToken);
-    const meeting = await owned(ctx, args.ownerKey, args.code);
-    if (!meeting) return false;
-    await ctx.db.patch(meeting._id, { notesOff: !args.on });
-    return true;
-  },
-});
-
 /** A participant may still send their last audio slice or file for a short while after the end. */
 async function participant(ctx: MutationCtx, args: { code: string; peerId: string; secret: string }) {
   const found = await self(ctx, args);
@@ -219,7 +207,7 @@ export const spend = mutation({
       await ctx.db.patch(meeting._id, { uploads: (meeting.uploads ?? 0) + 1 });
     }
     if (args.kind === "ai") {
-      if (meeting.notesOff || (meeting.aiCalls ?? 0) >= AI_CALLS_PER_MEETING) return null;
+      if ((meeting.aiCalls ?? 0) >= AI_CALLS_PER_MEETING) return null;
       await ctx.db.patch(meeting._id, { aiCalls: (meeting.aiCalls ?? 0) + 1 });
     }
     return { ownerKey: meeting.ownerKey, fileIds: meeting.fileIds ?? [] };
@@ -247,7 +235,7 @@ export const chat = mutation({
     if (!found || !text) return;
     await addMessage(ctx, found.meeting._id, found.me.name, text);
     // Typed words count towards the summary too, while it is on.
-    if (!found.meeting.notesOff) await addTranscript(ctx, found.meeting._id, found.me.name, `(chat) ${text}`);
+    await addTranscript(ctx, found.meeting._id, found.me.name, `(chat) ${text}`);
   },
 });
 
@@ -268,7 +256,7 @@ export const addLine = mutation({
     requireServerToken(args.serverToken);
     const found = await participant(ctx, args);
     const text = args.text.trim().slice(0, 2_000);
-    if (!found || !text || found.meeting.notesOff) return;
+    if (!found || !text) return;
     await addTranscript(ctx, found.meeting._id, found.me.name, text);
   },
 });
